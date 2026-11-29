@@ -55,6 +55,8 @@ type DiagramState = {
   resetBend: (id: string) => void
   /** À brancher sur `onBeforeDelete` : une seule entrée d'historique pour nœuds + edges supprimés. */
   beforeDelete: () => Promise<boolean>
+  /** Désélectionne tout (sans historique), ex. avant un export en image. */
+  clearSelection: () => void
   startConnecting: (id: string) => void
   cancelConnecting: () => void
   setEditingEdge: (id: string | null) => void
@@ -240,6 +242,12 @@ export const useDiagramStore = create<DiagramState>()((set, get) => {
       commit({ editingEdgeId: null })
       return true
     },
+
+    clearSelection: () =>
+      set({
+        nodes: get().nodes.map((node) => (node.selected ? { ...node, selected: false } : node)),
+        edges: get().edges.map((edge) => (edge.selected ? { ...edge, selected: false } : edge)),
+      }),
 
     startConnecting: (id) => set({ connectingFrom: id }),
     cancelConnecting: () => set({ connectingFrom: null }),

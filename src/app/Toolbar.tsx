@@ -8,6 +8,7 @@ import {
 import { useReactFlow } from '@xyflow/react'
 import {
   FolderOpen,
+  ImageDown,
   Play,
   Maximize,
   Moon,
@@ -20,6 +21,8 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useDiagramStore } from '../store/diagramStore'
+import { useDisclosure } from '@mantine/hooks'
+import { ImageExportModal } from '../export/ImageExportModal'
 import { useReplayStore } from '../store/replayStore'
 import { SaveIndicator } from './SaveIndicator'
 import { StoryTitle } from './StoryTitle'
@@ -52,6 +55,8 @@ export function Toolbar({ onOpenStories }: { onOpenStories: () => void }) {
   const replay = useReplay()
   const startReplay = useReplayStore((state) => state.start)
   const stopReplay = useReplayStore((state) => state.stop)
+  const isEmpty = useDiagramStore((state) => state.nodes.length === 0)
+  const [imageOpened, imageModal] = useDisclosure(false)
   const { setColorScheme } = useMantineColorScheme()
   const colorScheme = useComputedColorScheme('light')
 
@@ -75,6 +80,12 @@ export function Toolbar({ onOpenStories }: { onOpenStories: () => void }) {
             disabled={replay.count === 0}
           />
         )}
+        <Tool
+          label="Exporter en image"
+          icon={ImageDown}
+          onClick={imageModal.open}
+          disabled={isEmpty || replay.active}
+        />
         <div className="mx-2 h-6 w-px bg-gray-300 dark:bg-gray-600" />
         <Tool label="Annuler" icon={Undo2} onClick={undo} disabled={!canUndo || replay.active} />
         <Tool label="Rétablir" icon={Redo2} onClick={redo} disabled={!canRedo || replay.active} />
@@ -93,6 +104,7 @@ export function Toolbar({ onOpenStories }: { onOpenStories: () => void }) {
           onClick={() => setColorScheme(colorScheme === 'dark' ? 'light' : 'dark')}
         />
       </div>
+      <ImageExportModal opened={imageOpened} onClose={imageModal.close} />
     </div>
   )
 }

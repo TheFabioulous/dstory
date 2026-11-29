@@ -4,16 +4,19 @@ export const STORY_FILE_EXTENSION = '.dstory.json'
 /** Taille maximale d'un fichier importé (une story fait typiquement quelques Ko). */
 export const MAX_STORY_FILE_SIZE = 5 * 1024 * 1024
 
-/** « Commande client » → `commande-client.dstory.json`. */
-export function fileNameFor(title: string) {
+/** « Commande client » → `commande-client` (sans accents ni caractères spéciaux ; `story` si vide). */
+export function slugify(title: string) {
   const slug = title
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
-  return `${slug || 'story'}${STORY_FILE_EXTENSION}`
+  return slug || 'story'
 }
+
+/** « Commande client » → `commande-client.dstory.json`. */
+export const fileNameFor = (title: string) => `${slugify(title)}${STORY_FILE_EXTENSION}`
 
 export const serializeStory = (doc: DstoryDocument) => JSON.stringify(doc, null, 2)
 
