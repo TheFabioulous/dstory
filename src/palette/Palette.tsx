@@ -83,7 +83,10 @@ export function Palette() {
   ]
 
   return (
-    <nav aria-label="Palette" className="flex flex-col gap-4 overflow-y-auto px-3 py-4">
+    <nav
+      aria-label="Palette"
+      className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 py-4"
+    >
       {sections.map((section) => (
         <section key={section.title} className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-1">

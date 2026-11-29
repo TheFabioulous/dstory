@@ -1,6 +1,7 @@
 import { AppShell } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
 import { ReactFlowProvider } from '@xyflow/react'
+import { AboutFooter } from './app/AboutFooter'
 import { Toolbar } from './app/Toolbar'
 import { StoryNotice } from './app/StoryNotice'
 import { useAutosave } from './app/useAutosave'
@@ -23,6 +24,7 @@ function Shell() {
       </AppShell.Header>
       <AppShell.Navbar>
         <Palette />
+        <AboutFooter />
       </AppShell.Navbar>
       <AppShell.Main className="h-dvh">
         <Canvas />
