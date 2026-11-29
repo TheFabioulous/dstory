@@ -1,7 +1,18 @@
-import { ActionIcon, Button, Drawer, Menu, Modal, NavLink, Text, TextInput } from '@mantine/core'
-import { Copy, EllipsisVertical, Pencil, Plus, Trash2 } from 'lucide-react'
+import {
+  ActionIcon,
+  Alert,
+  Button,
+  Drawer,
+  FileButton,
+  Menu,
+  Modal,
+  NavLink,
+  Text,
+  TextInput,
+} from '@mantine/core'
+import { Copy, Download, EllipsisVertical, Pencil, Plus, Trash2, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { useStoryStore, type StoryEntry } from '../store/storyStore'
+import { useStoryStore, type ImportResult, type StoryEntry } from '../store/storyStore'
 import { relativeTime } from './relativeTime'
 
 type Props = { opened: boolean; onClose: () => void }
@@ -46,6 +57,40 @@ export function StoriesDrawer({ opened, onClose }: Props) {
   const remove = useStoryStore((state) => state.remove)
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<StoryEntry | null>(null)
+  const exportStory = useStoryStore((state) => state.exportStory)
+  const importFile = useStoryStore((state) => state.importFile)
+  const importReplace = useStoryStore((state) => state.importReplace)
+  const importAsCopy = useStoryStore((state) => state.importAsCopy)
+  const [fileError, setFileError] = useState<string | null>(null)
+  const [conflict, setConflict] = useState<Extract<ImportResult, { status: 'conflict' }> | null>(
+    null,
+  )
+
+  // Vide le champ après chaque import : sinon re-choisir le même fichier ne déclenche rien.
+  const resetFileInput = useRef<() => void>(null)
+
+  const onImport = async (file: File | null) => {
+    if (!file) return
+    resetFileInput.current?.()
+    setFileError(null)
+    const result = await importFile(file)
+    if (result.status === 'error') setFileError(result.error)
+    else if (result.status === 'conflict') setConflict(result)
+    else onClose()
+  }
+
+  const resolveConflict = (mode: 'replace' | 'copy') => {
+    if (!conflict) return
+    if (mode === 'replace') importReplace(conflict.document, conflict.repairs)
+    else importAsCopy(conflict.document, conflict.repairs)
+    setConflict(null)
+    onClose()
+  }
+
+  const onExport = (id: string) => {
+    const result = exportStory(id)
+    setFileError(result.ok ? null : result.error)
+  }
 
   useEffect(() => {
     if (opened) refresh()
@@ -69,6 +114,24 @@ export function StoriesDrawer({ opened, onClose }: Props) {
           >
             Nouvelle story
           </Button>
+          <FileButton onChange={onImport} accept=".json,application/json" resetRef={resetFileInput}>
+            {(props) => (
+              <Button {...props} variant="default" leftSection={<Upload size={16} />}>
+                Importer un fichier
+              </Button>
+            )}
+          </FileButton>
+          {fileError && (
+            <Alert
+              color="red"
+              variant="light"
+              title="Import / export impossible"
+              withCloseButton
+              onClose={() => setFileError(null)}
+            >
+              {fileError}
+            </Alert>
+          )}
           <ul aria-label="Stories enregistrées" className="flex flex-col">
             {stories.map((story) => (
               <li key={story.id} className="flex items-center gap-1">
@@ -113,6 +176,12 @@ export function StoriesDrawer({ opened, onClose }: Props) {
                         >
                           Dupliquer
                         </Menu.Item>
+                        <Menu.Item
+                          leftSection={<Download size={14} />}
+                          onClick={() => onExport(story.id)}
+                        >
+                          Exporter
+                        </Menu.Item>
                       </>
                     )}
                     <Menu.Item
@@ -149,6 +218,29 @@ export function StoriesDrawer({ opened, onClose }: Props) {
             }}
           >
             Supprimer
+          </Button>
+        </div>
+      </Modal>
+
+      <Modal
+        opened={conflict !== null}
+        onClose={() => setConflict(null)}
+        title="Cette story existe déjà"
+        centered
+      >
+        <Text size="sm">
+          « {conflict?.existingTitle} » est déjà dans ce navigateur. Remplacer l’écrase par le
+          contenu du fichier ; garder les deux ajoute le fichier comme nouvelle story.
+        </Text>
+        <div className="mt-4 flex justify-end gap-2">
+          <Button variant="default" onClick={() => setConflict(null)}>
+            Annuler
+          </Button>
+          <Button variant="light" onClick={() => resolveConflict('copy')}>
+            Garder les deux
+          </Button>
+          <Button color="red" onClick={() => resolveConflict('replace')}>
+            Remplacer
           </Button>
         </div>
       </Modal>

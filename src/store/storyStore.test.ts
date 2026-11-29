@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { emptyDocument } from '../persistence/document'
+import { emptyDocument, type DstoryDocument } from '../persistence/document'
+import { serializeStory } from '../persistence/storyFile'
 import { createStoryRepository, type StoryRepository } from '../persistence/storyRepository'
 import { MemoryStorage } from '../test/memoryStorage'
 import { useDiagramStore } from './diagramStore'
-import { setStoryRepository, useStoryStore } from './storyStore'
+import { setStoryDownloader, setStoryRepository, useStoryStore } from './storyStore'
 
 const story = () => useStoryStore.getState()
 const diagram = () => useDiagramStore.getState()
@@ -129,5 +130,62 @@ describe('storyStore', () => {
     expect(stored.activities).toEqual([])
     story().clearNotice()
     expect(story().notice).toBeNull()
+  })
+
+  describe('export / import', () => {
+    const fileOf = (doc: DstoryDocument) =>
+      new File([serializeStory(doc)], 'story.dstory.json', { type: 'application/json' })
+
+    it('exporte le contenu à jour de la story courante', () => {
+      const downloaded: DstoryDocument[] = []
+      setStoryDownloader((doc) => downloaded.push(doc))
+      story().init()
+      diagram().addElement('person', { x: 1, y: 2 }) // pas encore enregistré
+      expect(story().exportStory(story().meta!.id).ok).toBe(true)
+      expect(downloaded).toHaveLength(1)
+      expect(downloaded[0].actors).toHaveLength(1)
+    })
+
+    it('importe un nouveau fichier et l’ouvre', async () => {
+      story().init()
+      const incoming = emptyDocument('Reçue')
+      incoming.workObjects.push({ id: 'd', icon: 'document', label: 'Doc', x: 0, y: 0 })
+      expect(await story().importFile(fileOf(incoming))).toEqual({ status: 'imported' })
+      expect(story().meta?.id).toBe(incoming.id)
+      expect(diagram().nodes).toHaveLength(1)
+      expect(repo.listStories().map((s) => s.title)).toContain('Reçue')
+    })
+
+    it('signale un conflit sans rien écrire, puis remplace ou garde les deux', async () => {
+      story().init()
+      const local = story().meta!
+      const incoming = { ...emptyDocument('Version collègue'), id: local.id }
+      incoming.actors.push({ id: 'p', icon: 'person', label: 'Personne', x: 0, y: 0 })
+
+      const result = await story().importFile(fileOf(incoming))
+      expect(result.status).toBe('conflict')
+      expect(result.status === 'conflict' && result.existingTitle).toBe(local.title)
+      expect(repo.listStories()).toHaveLength(1)
+      const untouched = repo.loadStory(local.id)
+      expect(untouched.ok && untouched.value.actors).toEqual([])
+
+      story().importAsCopy(incoming, [])
+      expect(repo.listStories().map((s) => s.title)).toContain('Version collègue (importée)')
+      expect(story().meta?.id).not.toBe(local.id)
+
+      story().importReplace(incoming, [])
+      expect(story().meta?.id).toBe(local.id)
+      const replaced = repo.loadStory(local.id)
+      expect(replaced.ok && replaced.value.title).toBe('Version collègue')
+      expect(repo.listStories()).toHaveLength(2)
+    })
+
+    it('renvoie une erreur lisible pour un fichier invalide', async () => {
+      const bad = new File(['{'], 'x.json')
+      expect(await story().importFile(bad)).toEqual({
+        status: 'error',
+        error: 'Fichier illisible : JSON invalide.',
+      })
+    })
   })
 })

@@ -35,4 +35,4 @@ pnpm build
 
 ## Format de document
 
-Une story est un JSON versionné (`format: "dstory"`, `version: 1`) avec `actors`, `workObjects` et `activities`, validé par un schéma Zod au chargement ([src/persistence/document.ts](src/persistence/document.ts)). Le même format servira à l'export/import de fichiers.
+Une story est un JSON versionné (`format: "dstory"`, `version: 1`) avec `actors`, `workObjects` et `activities`, validé par un schéma Zod au chargement ([src/persistence/document.ts](src/persistence/document.ts)). Le même format sert à l'export/import de fichiers `.dstory.json` (menu « … » d'une story → Exporter, et « Importer un fichier » dans la liste ; si la story existe déjà : remplacer ou garder les deux).

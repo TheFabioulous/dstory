@@ -6,14 +6,22 @@ import {
   type DocumentMeta,
   type DstoryDocument,
 } from '../persistence/document'
+import { downloadStory, readStoryFile } from '../persistence/storyFile'
 import {
   createStoryRepository,
+  type Result,
   type StoryRepository,
   type StorySummary,
 } from '../persistence/storyRepository'
 import { useDiagramStore } from './diagramStore'
 
 export type SaveStatus = 'saved' | 'pending' | 'error'
+
+/** Résultat d'un import de fichier. En cas de conflit, rien n'a encore été écrit. */
+export type ImportResult =
+  | { status: 'imported' }
+  | { status: 'error'; error: string }
+  | { status: 'conflict'; document: DstoryDocument; repairs: string[]; existingTitle: string }
 export type StoryEntry = StorySummary & { error: string | null }
 
 type StoryState = {
@@ -39,12 +47,25 @@ type StoryState = {
   rename: (id: string, title: string) => void
   duplicate: (id: string) => void
   remove: (id: string) => void
+  /** Télécharge la story en `.dstory.json` (la story courante est d'abord enregistrée). */
+  exportStory: (id: string) => Result<void>
+  importFile: (file: File) => Promise<ImportResult>
+  /** Conflit résolu en écrasant la story locale de même id. */
+  importReplace: (document: DstoryDocument, repairs: string[]) => void
+  /** Conflit résolu en gardant les deux : le fichier devient une nouvelle story. */
+  importAsCopy: (document: DstoryDocument, repairs: string[]) => void
   isDirty: () => boolean
   markPending: () => void
   saveNow: () => void
 }
 
 let repository: StoryRepository = createStoryRepository()
+let download: (doc: DstoryDocument) => void = downloadStory
+
+/** Pour les tests : remplace le téléchargement (pas d'accès au DOM). */
+export const setStoryDownloader = (next: (doc: DstoryDocument) => void) => {
+  download = next
+}
 
 /** Pour les tests : remplace le dépôt (stockage simulé). */
 export const setStoryRepository = (next: StoryRepository) => {
@@ -157,6 +178,51 @@ export const useStoryStore = create<StoryState>()((set, get) => {
       repository.deleteStory(id)
       if (id === get().meta?.id) openMostRecent(id)
       else get().refresh()
+    },
+
+    exportStory: (id) => {
+      if (id === get().meta?.id) get().saveNow()
+      const loaded = repository.loadStory(id)
+      if (!loaded.ok) return loaded
+      download(loaded.value)
+      return { ok: true, value: undefined }
+    },
+
+    importFile: async (file) => {
+      const parsed = await readStoryFile(file)
+      if (!parsed.ok) return { status: 'error', error: parsed.error }
+      const existing = repository.listStories().find((story) => story.id === parsed.document.id)
+      if (existing) {
+        return {
+          status: 'conflict',
+          document: parsed.document,
+          repairs: parsed.repairs,
+          existingTitle: existing.title,
+        }
+      }
+      get().importReplace(parsed.document, parsed.repairs)
+      return { status: 'imported' }
+    },
+
+    importReplace: (document, repairs) => {
+      // La story courante est enregistrée avant d'être quittée… sauf si c'est elle qu'on remplace.
+      if (get().meta && get().meta?.id !== document.id) get().saveNow()
+      repository.saveStory(document)
+      apply(document, repairs)
+    },
+
+    importAsCopy: (document, repairs) => {
+      const now = new Date().toISOString()
+      get().importReplace(
+        {
+          ...document,
+          id: crypto.randomUUID(),
+          title: `${document.title} (importée)`,
+          createdAt: now,
+          updatedAt: now,
+        },
+        repairs,
+      )
     },
 
     isDirty: () => {
