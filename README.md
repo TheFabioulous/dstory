@@ -30,10 +30,11 @@ pnpm build
 - Thème clair / sombre
 - Activités (flèches courbes) : tirer depuis une poignée au survol, ou bouton « Connecter » de l'élément sélectionné puis clic sur la cible (Échap annule)
 - Numérotation automatique des activités partant d'un acteur, éditable (numéros partagés possibles) ; verbe saisi à la création, double-clic pour modifier
+- Contexte (palette) : cadres de groupe nommés et redimensionnables (déplacer un cadre emmène son contenu), annotations de texte reliables par un trait pointillé à un élément ou un cadre
 - Replay de la story (bouton ▶ du header) : étape par étape dans l'ordre des numéros (← / →, Échap pour quitter), ce qui n'est pas encore raconté est masqué et l'étape courante mise en avant ; lecture seule pendant le replay
 - Stories enregistrées dans le navigateur (localStorage) : autosave + ⌘S, titre éditable dans le header, liste (ouvrir, renommer, dupliquer, supprimer) via le bouton dossier
 - Règles : une activité relie toujours un acteur et un objet (pas d'acteur → acteur ni d'objet → objet) ; supprimer un élément retire ses activités (un seul ⌘Z restaure tout)
 
 ## Format de document
 
-Une story est un JSON versionné (`format: "dstory"`, `version: 1`) avec `actors`, `workObjects` et `activities`, validé par un schéma Zod au chargement ([src/persistence/document.ts](src/persistence/document.ts)). Le même format sert à l'export/import de fichiers `.dstory.json` (menu « … » d'une story → Exporter, et « Importer un fichier » dans la liste ; si la story existe déjà : remplacer ou garder les deux).
+Une story est un JSON versionné (`format: "dstory"`, `version: 1`) avec `actors`, `workObjects`, `activities` et, en option, `groups`, `annotations`, `associations`, validé par un schéma Zod au chargement ([src/persistence/document.ts](src/persistence/document.ts)). Le même format sert à l'export/import de fichiers `.dstory.json` (menu « … » d'une story → Exporter, et « Importer un fichier » dans la liste ; si la story existe déjà : remplacer ou garder les deux).

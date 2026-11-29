@@ -15,21 +15,25 @@ import { useEffect, useMemo, type DragEvent } from 'react'
 import { ReplayBar } from '../app/ReplayBar'
 import { useReplay } from '../app/useReplay'
 import { canConnect } from '../model/activities'
-import { ICON_DRAG_MIME, isIconKey } from '../model/icons'
+import { GROUP_DEFAULT_SIZE } from '../model/factories'
+import { ICON_DRAG_MIME, isIconKey, isToolKey } from '../model/icons'
 import type { DiagramEdge, DiagramNode } from '../model/types'
 import { useDiagramStore } from '../store/diagramStore'
 import { useStoryStore } from '../store/storyStore'
 import { ActivityEdge } from './ActivityEdge'
+import { AnnotationNode } from './AnnotationNode'
+import { AssociationEdge } from './AssociationEdge'
 import { ElementNode } from './ElementNode'
+import { GroupNode } from './GroupNode'
 
-const nodeTypes: NodeTypes = { element: ElementNode }
+const nodeTypes: NodeTypes = { element: ElementNode, frame: GroupNode, annotation: AnnotationNode }
 
 // Mise en avant de l'étape courante du replay (classes posées sur le wrapper React Flow).
 const CURRENT_NODE_CLASS = '[&_svg]:text-blue-600 dark:[&_svg]:text-blue-400'
 // `[&_path]` : Tailwind lit « _ » comme une espace, d'où la cible `path` plutôt que la classe
 // `.react-flow__edge-path` (la zone cliquable transparente est aussi un `path`, sans effet visible).
 const CURRENT_EDGE_CLASS = '[&_path]:stroke-blue-500 [&_path]:stroke-[2.5px]'
-const edgeTypes: EdgeTypes = { activity: ActivityEdge }
+const edgeTypes: EdgeTypes = { activity: ActivityEdge, association: AssociationEdge }
 
 export const MIN_ZOOM = 0.2
 export const MAX_ZOOM = 4
@@ -40,6 +44,8 @@ export function Canvas() {
   const onNodesChange = useDiagramStore((state) => state.onNodesChange)
   const onEdgesChange = useDiagramStore((state) => state.onEdgesChange)
   const addElement = useDiagramStore((state) => state.addElement)
+  const addGroup = useDiagramStore((state) => state.addGroup)
+  const addAnnotation = useDiagramStore((state) => state.addAnnotation)
   const connect = useDiagramStore((state) => state.connect)
   const beforeDelete = useDiagramStore((state) => state.beforeDelete)
   const beginDrag = useDiagramStore((state) => state.beginDrag)
@@ -116,10 +122,18 @@ export function Canvas() {
   }
 
   const onDrop = (event: DragEvent) => {
-    const icon = event.dataTransfer.getData(ICON_DRAG_MIME)
-    if (!editable || !isIconKey(icon)) return
+    const key = event.dataTransfer.getData(ICON_DRAG_MIME)
+    if (!editable || !(isIconKey(key) || isToolKey(key))) return
     event.preventDefault()
-    addElement(icon, screenToFlowPosition({ x: event.clientX, y: event.clientY }))
+    const point = screenToFlowPosition({ x: event.clientX, y: event.clientY })
+    if (key === 'tool:group') {
+      const { width, height } = GROUP_DEFAULT_SIZE
+      addGroup({ x: point.x - width / 2, y: point.y - height / 2, width, height })
+    } else if (key === 'tool:annotation') {
+      addAnnotation(point)
+    } else {
+      addElement(key, point)
+    }
   }
 
   return (
@@ -145,7 +159,7 @@ export function Canvas() {
         onNodeClick={onNodeClick}
         onPaneClick={cancelConnecting}
         onEdgeDoubleClick={(_, edge) => editable && setEditingEdge(edge.id)}
-        onNodeDragStart={beginDrag}
+        onNodeDragStart={(_, __, dragged) => beginDrag(dragged)}
         onNodeDragStop={endDrag}
         onDragOver={onDragOver}
         onDrop={onDrop}

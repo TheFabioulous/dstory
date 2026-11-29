@@ -9,7 +9,7 @@ import {
 } from '@xyflow/react'
 import { RotateCcw } from 'lucide-react'
 import { useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react'
-import type { ActivityData, Bend, DiagramEdge } from '../model/types'
+import { isActivity, type ActivityData, type Bend, type DiagramActivity } from '../model/types'
 import { useDiagramStore } from '../store/diagramStore'
 import { useReplayStore } from '../store/replayStore'
 import {
@@ -170,7 +170,7 @@ export function ActivityEdge({
   data,
   selected,
   markerEnd,
-}: EdgeProps<DiagramEdge>) {
+}: EdgeProps<DiagramActivity>) {
   const sourceBox = boxOf(useInternalNode(source))
   const targetBox = boxOf(useInternalNode(target))
   const editing = useDiagramStore((state) => state.editingEdgeId === id)
@@ -184,7 +184,11 @@ export function ActivityEdge({
   }
   // Chaîne primitive « index/count/sens » : ne re-rend que si la place dans le groupe change.
   const place = useDiagramStore((state) => {
-    const { index, count, normalSign } = siblingPlace(state.edges, { id, source, target })
+    const { index, count, normalSign } = siblingPlace(state.edges.filter(isActivity), {
+      id,
+      source,
+      target,
+    })
     return `${index}/${count}/${normalSign}`
   })
 

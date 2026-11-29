@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { createActivityEdge, createElementNode } from '../model/factories'
+import {
+  createActivityEdge,
+  createAnnotationNode,
+  createAssociationEdge,
+  createElementNode,
+  createGroupNode,
+} from '../model/factories'
 import { fromDocument, parseDocument, toDocument, type DstoryDocument } from './document'
 
 const meta = {
@@ -34,6 +40,9 @@ describe('document', () => {
       actors: [{ id: 'a', icon: 'person', label: 'Client', x: 0, y: 0 }],
       workObjects: [{ id: 'd', icon: 'document', label: 'Commande', x: 200, y: 10 }],
       activities: [{ id: 'e', from: 'a', to: 'd', number: 1, label: 'envoie' }],
+      groups: [],
+      annotations: [],
+      associations: [],
     })
   })
 
@@ -122,5 +131,47 @@ describe('document', () => {
   it('refuse une courbure hors bornes', () => {
     const result = withChange((doc: any) => (doc.activities[0].bend = { along: 2, offset: 0 }))
     expect(result.ok).toBe(false)
+  })
+
+  it('conserve groupes, annotations et associations à l’aller-retour', () => {
+    const fullNodes = [
+      ...nodes,
+      createGroupNode('g', { x: -20, y: -40, width: 300, height: 150 }, 'Commande'),
+      createAnnotationNode('n', { x: 0, y: 200 }, 'À valider\navec le métier'),
+    ]
+    const fullEdges = [
+      ...edges,
+      createAssociationEdge('as', 'n', 'a'),
+      createAssociationEdge('as2', 'n', 'g'),
+    ]
+    const doc = toDocument(meta, fullNodes, fullEdges)
+    expect(doc.groups).toEqual([
+      { id: 'g', label: 'Commande', x: -20, y: -40, width: 300, height: 150 },
+    ])
+    expect(doc.annotations).toEqual([{ id: 'n', text: 'À valider\navec le métier', x: 0, y: 200 }])
+    expect(doc.associations).toEqual([
+      { id: 'as', from: 'n', to: 'a' },
+      { id: 'as2', from: 'n', to: 'g' },
+    ])
+    const parsed = parseDocument(JSON.parse(JSON.stringify(doc)))
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) return
+    const back = fromDocument(parsed.document)
+    expect(toDocument(meta, back.nodes, back.edges)).toEqual(doc)
+  })
+
+  it('accepte une ancienne story sans groupes ni annotations', () => {
+    const old = structuredClone(valid()) as Record<string, unknown>
+    delete old.groups
+    delete old.annotations
+    delete old.associations
+    const parsed = parseDocument(old)
+    expect(parsed.ok && parsed.document.groups).toEqual([])
+  })
+
+  it('refuse une association entre deux éléments', () => {
+    const result = withChange((doc: any) => doc.associations.push({ id: 'z', from: 'a', to: 'd' }))
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.error).toContain('une association doit relier une annotation')
   })
 })

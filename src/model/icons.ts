@@ -1,5 +1,7 @@
 import {
   Calendar,
+  SquareDashed,
+  StickyNote,
   Database,
   FileText,
   Mail,
@@ -42,3 +44,12 @@ export const isIconKey = (value: string): value is IconKey => Object.hasOwn(ICON
 
 /** Type MIME utilisé pour le drag & drop depuis la palette. */
 export const ICON_DRAG_MIME = 'application/x-dstory-icon'
+
+/** Outils de contexte de la palette (hors acteurs et objets). */
+export type ToolKey = 'tool:group' | 'tool:annotation'
+export const TOOLS: { key: ToolKey; label: string; Icon: LucideIcon }[] = [
+  { key: 'tool:group', label: 'Cadre de groupe', Icon: SquareDashed },
+  { key: 'tool:annotation', label: 'Annotation', Icon: StickyNote },
+]
+export const isToolKey = (value: string): value is ToolKey =>
+  TOOLS.some((tool) => tool.key === value)

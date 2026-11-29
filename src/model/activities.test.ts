@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { canConnect, nextNumber, numberFor } from './activities'
-import type { DiagramEdge, DiagramNode, IconKey } from './types'
+import { canConnect, linkKind, nextNumber, numberFor } from './activities'
+import { createAnnotationNode, createAssociationEdge, createGroupNode } from './factories'
+import type { DiagramEdge, DiagramElement, IconKey } from './types'
 
-const node = (id: string, icon: IconKey): DiagramNode => ({
+const node = (id: string, icon: IconKey): DiagramElement => ({
   id,
   type: 'element',
   position: { x: 0, y: 0 },
@@ -44,5 +45,31 @@ describe('numérotation', () => {
   it('numérote depuis un acteur, pas depuis un objet', () => {
     expect(numberFor(actor, [edge(1)])).toBe(2)
     expect(numberFor(doc, [edge(1)])).toBeNull()
+  })
+})
+
+describe('linkKind', () => {
+  const note = createAnnotationNode('note', { x: 0, y: 0 }, 'Note')
+  const otherNote = createAnnotationNode('note2', { x: 0, y: 0 }, 'Note')
+  const frame = createGroupNode('frame', { x: 0, y: 0, width: 100, height: 100 }, 'Groupe')
+
+  it('activité entre acteur et objet, association entre annotation et élément ou groupe', () => {
+    expect(linkKind(actor, doc)).toBe('activity')
+    expect(linkKind(note, actor)).toBe('association')
+    expect(linkKind(doc, note)).toBe('association')
+    expect(linkKind(note, frame)).toBe('association')
+  })
+
+  it('refuse tout le reste', () => {
+    expect(linkKind(actor, otherActor)).toBeNull()
+    expect(linkKind(doc, mail)).toBeNull()
+    expect(linkKind(frame, actor)).toBeNull()
+    expect(linkKind(note, otherNote)).toBeNull()
+    expect(linkKind(note, note)).toBeNull()
+    expect(linkKind(frame, frame)).toBeNull()
+  })
+
+  it('les associations ne comptent pas dans la numérotation', () => {
+    expect(nextNumber([edge(2), createAssociationEdge('a', 'note', 'actor')])).toBe(3)
   })
 })

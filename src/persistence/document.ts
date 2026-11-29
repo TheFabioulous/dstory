@@ -1,9 +1,27 @@
 import { z } from 'zod'
 import { fr } from 'zod/locales'
-import { canConnect } from '../model/activities'
-import { createActivityEdge, createElementNode } from '../model/factories'
-import { ICONS, iconsOfKind } from '../model/icons'
-import type { DiagramEdge, DiagramNode, ElementKind, IconKey } from '../model/types'
+import { linkKind } from '../model/activities'
+import {
+  createActivityEdge,
+  createAnnotationNode,
+  createAssociationEdge,
+  createElementNode,
+  createGroupNode,
+} from '../model/factories'
+import { nodeRect } from '../model/geometry'
+import { ICONS } from '../model/icons'
+import {
+  isActivity,
+  isAnnotation,
+  isAssociation,
+  isElement,
+  isGroup,
+  type DiagramEdge,
+  type DiagramElement,
+  type DiagramNode,
+  type ElementKind,
+  type IconKey,
+} from '../model/types'
 
 // Messages de validation en français (affichés à l'utilisateur pour un document illisible).
 z.config(fr())
@@ -30,6 +48,30 @@ const activitySchema = z.object({
   bend: z.object({ along: z.number().min(0).max(1), offset: z.number() }).optional(),
 })
 
+const groupSchema = z.object({
+  id: z.string().min(1),
+  label: z.string(),
+  /** Coin haut-gauche. */
+  x: z.number(),
+  y: z.number(),
+  width: z.number().positive(),
+  height: z.number().positive(),
+})
+
+const annotationSchema = z.object({
+  id: z.string().min(1),
+  text: z.string(),
+  /** Coin haut-gauche. */
+  x: z.number(),
+  y: z.number(),
+})
+
+const associationSchema = z.object({
+  id: z.string().min(1),
+  from: z.string().min(1),
+  to: z.string().min(1),
+})
+
 export const documentSchema = z
   .object({
     format: z.literal(DOCUMENT_FORMAT),
@@ -41,6 +83,10 @@ export const documentSchema = z
     actors: z.array(elementSchema),
     workObjects: z.array(elementSchema),
     activities: z.array(activitySchema),
+    // Ajouts compatibles : absents des stories plus anciennes.
+    groups: z.array(groupSchema).default([]),
+    annotations: z.array(annotationSchema).default([]),
+    associations: z.array(associationSchema).default([]),
   })
   .superRefine((doc, ctx) => {
     const checkKind = (list: 'actors' | 'workObjects', kind: ElementKind) =>
@@ -57,7 +103,14 @@ export const documentSchema = z
     checkKind('workObjects', 'workObject')
 
     const ids = new Set<string>()
-    const all = [...doc.actors, ...doc.workObjects, ...doc.activities]
+    const all = [
+      ...doc.actors,
+      ...doc.workObjects,
+      ...doc.activities,
+      ...doc.groups,
+      ...doc.annotations,
+      ...doc.associations,
+    ]
     all.forEach((item) => {
       if (ids.has(item.id)) {
         ctx.addIssue({ code: 'custom', path: ['id'], message: `id en double « ${item.id} »` })
@@ -65,26 +118,31 @@ export const documentSchema = z
       ids.add(item.id)
     })
 
-    const nodes = new Map(
-      [...doc.actors, ...doc.workObjects].map((e) => [e.id, toNode(e)] as const),
+    const nodes = new Map(fromDocumentNodes(doc).map((node) => [node.id, node] as const))
+    const checkLinks = (
+      list: 'activities' | 'associations',
+      expected: 'activity' | 'association',
+      message: string,
+    ) =>
+      doc[list].forEach((link, i) => {
+        const source = nodes.get(link.from)
+        const target = nodes.get(link.to)
+        if (!source || !target) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [list, i],
+            message: 'liaison vers un élément inexistant',
+          })
+        } else if (linkKind(source, target) !== expected) {
+          ctx.addIssue({ code: 'custom', path: [list, i], message })
+        }
+      })
+    checkLinks('activities', 'activity', 'une activité doit relier un acteur et un objet')
+    checkLinks(
+      'associations',
+      'association',
+      'une association doit relier une annotation à un élément ou un groupe',
     )
-    doc.activities.forEach((activity, i) => {
-      const source = nodes.get(activity.from)
-      const target = nodes.get(activity.to)
-      if (!source || !target) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['activities', i],
-          message: 'activité reliée à un élément inexistant',
-        })
-      } else if (!canConnect(source, target)) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['activities', i],
-          message: 'une activité doit relier un acteur et un objet',
-        })
-      }
-    })
   })
 
 export type DstoryDocument = z.infer<typeof documentSchema>
@@ -157,7 +215,7 @@ export function parseDocument(raw: unknown): ParseResult {
   return { ok: false, error: `Document invalide${where} : ${issue.message}` }
 }
 
-const toNode = (element: ElementEntry): DiagramNode =>
+const toNode = (element: ElementEntry): DiagramElement =>
   createElementNode(
     element.id,
     { x: element.x, y: element.y },
@@ -167,7 +225,7 @@ const toNode = (element: ElementEntry): DiagramNode =>
     },
   )
 
-const toElement = (node: DiagramNode): ElementEntry => ({
+const toElement = (node: DiagramElement): ElementEntry => ({
   id: node.id,
   icon: node.data.icon,
   label: node.data.label,
@@ -175,9 +233,21 @@ const toElement = (node: DiagramNode): ElementEntry => ({
   y: node.position.y,
 })
 
-const isKind = (kind: ElementKind) => {
-  const keys = new Set(iconsOfKind(kind).map((icon) => icon.key))
-  return (node: DiagramNode) => keys.has(node.data.icon)
+const isKind =
+  (kind: ElementKind) =>
+  (node: DiagramNode): node is DiagramElement =>
+    isElement(node) && ICONS[node.data.icon].kind === kind
+
+/** Nœuds d'un document (éléments, groupes, annotations), sans validation. */
+function fromDocumentNodes(
+  doc: Pick<DstoryDocument, 'actors' | 'workObjects' | 'groups' | 'annotations'>,
+): DiagramNode[] {
+  return [
+    // Les groupes d'abord : ils restent derrière (zIndex -1 de toute façon).
+    ...doc.groups.map((g) => createGroupNode(g.id, g, g.label)),
+    ...[...doc.actors, ...doc.workObjects].map(toNode),
+    ...doc.annotations.map((a) => createAnnotationNode(a.id, { x: a.x, y: a.y }, a.text)),
+  ]
 }
 
 /** Convertit l'état de l'éditeur en document (sans sélection ni mesures). */
@@ -192,7 +262,7 @@ export function toDocument(
     ...meta,
     actors: nodes.filter(isKind('actor')).map(toElement),
     workObjects: nodes.filter(isKind('workObject')).map(toElement),
-    activities: edges.map((edge) => ({
+    activities: edges.filter(isActivity).map((edge) => ({
       id: edge.id,
       from: edge.source,
       to: edge.target,
@@ -200,19 +270,35 @@ export function toDocument(
       label: edge.data?.label ?? '',
       ...(edge.data?.bend ? { bend: { ...edge.data.bend } } : {}),
     })),
+    groups: nodes.filter(isGroup).map((node) => {
+      const { x, y, width, height } = nodeRect(node)
+      return { id: node.id, label: node.data.label, x, y, width, height }
+    }),
+    annotations: nodes.filter(isAnnotation).map((node) => ({
+      id: node.id,
+      text: node.data.text,
+      x: node.position.x,
+      y: node.position.y,
+    })),
+    associations: edges
+      .filter(isAssociation)
+      .map((edge) => ({ id: edge.id, from: edge.source, to: edge.target })),
   }
 }
 
 export function fromDocument(doc: DstoryDocument): { nodes: DiagramNode[]; edges: DiagramEdge[] } {
   return {
-    nodes: [...doc.actors, ...doc.workObjects].map(toNode),
-    edges: doc.activities.map((a) =>
-      createActivityEdge(a.id, a.from, a.to, {
-        label: a.label,
-        number: a.number,
-        ...(a.bend ? { bend: a.bend } : {}),
-      }),
-    ),
+    nodes: fromDocumentNodes(doc),
+    edges: [
+      ...doc.activities.map((a) =>
+        createActivityEdge(a.id, a.from, a.to, {
+          label: a.label,
+          number: a.number,
+          ...(a.bend ? { bend: a.bend } : {}),
+        }),
+      ),
+      ...doc.associations.map((a) => createAssociationEdge(a.id, a.from, a.to)),
+    ],
   }
 }
 

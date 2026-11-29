@@ -1,9 +1,27 @@
 import type { OnEdgesChange, OnNodesChange, XYPosition } from '@xyflow/react'
 import { create } from 'zustand'
-import { canConnect, numberFor } from '../model/activities'
-import { createActivityEdge, createElementNode } from '../model/factories'
+import { linkKind, numberFor } from '../model/activities'
+import {
+  createActivityEdge,
+  createAnnotationNode,
+  createAssociationEdge,
+  createElementNode,
+  createGroupNode,
+  type Rect,
+} from '../model/factories'
+import { groupMembers } from '../model/geometry'
 import { ICONS } from '../model/icons'
-import type { ActivityData, Bend, DiagramEdge, DiagramNode, IconKey } from '../model/types'
+import {
+  isActivity,
+  isAnnotation,
+  isElement,
+  isGroup,
+  type ActivityData,
+  type Bend,
+  type DiagramEdge,
+  type DiagramNode,
+  type IconKey,
+} from '../model/types'
 import { emptyHistory, record, redo, undo, type History } from './history'
 
 export type Snapshot = { nodes: DiagramNode[]; edges: DiagramEdge[] }
@@ -14,6 +32,8 @@ type DiagramState = {
   history: History<Snapshot>
   /** État au début du drag en cours, commité au relâchement. */
   dragSnapshot: Snapshot | null
+  /** Groupes saisis au début du drag → leurs membres, déplacés avec eux. */
+  dragGroups: Map<string, Set<string>> | null
   /** Activité dont le libellé est en cours d'édition. */
   editingEdgeId: string | null
   /** Source du mode « connecter » (barre contextuelle). */
@@ -22,7 +42,10 @@ type DiagramState = {
   onNodesChange: OnNodesChange<DiagramNode>
   onEdgesChange: OnEdgesChange<DiagramEdge>
   addElement: (icon: IconKey, position: XYPosition) => string
-  renameElement: (id: string, label: string) => void
+  addGroup: (rect: Rect) => string
+  addAnnotation: (position: XYPosition) => string
+  /** Libellé d'un élément ou d'un groupe, texte d'une annotation. */
+  setNodeText: (id: string, value: string) => void
   connect: (sourceId: string, targetId: string) => string | null
   /** Met à jour le verbe et le numéro (la courbure est conservée). */
   updateActivity: (id: string, data: Pick<ActivityData, 'label' | 'number'>) => void
@@ -35,7 +58,8 @@ type DiagramState = {
   startConnecting: (id: string) => void
   cancelConnecting: () => void
   setEditingEdge: (id: string | null) => void
-  beginDrag: () => void
+  /** Début d'un drag ou d'un redimensionnement ; `dragged` : nœuds saisis (les groupes emmènent leurs membres). */
+  beginDrag: (dragged?: DiagramNode[]) => void
   endDrag: () => void
   /** Remplace tout le contenu (ouverture d'une story) ; l'historique repart de zéro. */
   load: (content: Snapshot) => void
@@ -52,22 +76,29 @@ const snapshot = ({ nodes, edges }: Snapshot): Snapshot => ({
 
 const sameBend = (a?: Bend, b?: Bend) => a?.along === b?.along && a?.offset === b?.offset
 
-/** Vrai si un drag n'a rien changé (positions des nœuds et courbures des activités). */
+const bendOf = (edge: DiagramEdge) => (isActivity(edge) ? edge.data?.bend : undefined)
+
+/** Vrai si un drag n'a rien changé (positions et tailles des nœuds, courbures des activités). */
 const sameLayout = (before: Snapshot, after: Snapshot) =>
   before.nodes.length === after.nodes.length &&
-  before.nodes.every(
-    (node, i) =>
-      node.position.x === after.nodes[i].position.x &&
-      node.position.y === after.nodes[i].position.y,
-  ) &&
+  before.nodes.every((node, i) => {
+    const other = after.nodes[i]
+    return (
+      node.position.x === other.position.x &&
+      node.position.y === other.position.y &&
+      node.width === other.width &&
+      node.height === other.height
+    )
+  }) &&
   before.edges.length === after.edges.length &&
-  before.edges.every((edge, i) => sameBend(edge.data?.bend, after.edges[i].data?.bend))
+  before.edges.every((edge, i) => sameBend(bendOf(edge), bendOf(after.edges[i])))
 
 const initialState = () => ({
   nodes: [] as DiagramNode[],
   edges: [] as DiagramEdge[],
   history: emptyHistory<Snapshot>(),
   dragSnapshot: null,
+  dragGroups: null,
   editingEdgeId: null,
   connectingFrom: null,
 })
@@ -93,7 +124,28 @@ export const useDiagramStore = create<DiagramState>()((set, get) => {
   return {
     ...initialState(),
 
-    onNodesChange: (changes) => set({ nodes: changes.applyTo(get().nodes) }),
+    onNodesChange: (changes) => {
+      const { nodes, dragGroups } = get()
+      let next = changes.applyTo(nodes)
+      if (dragGroups) {
+        // Un groupe déplacé emmène ses membres (sauf ceux déjà déplacés par la sélection).
+        const moved = new Set(changes.getByType('position').map((change) => change.id))
+        for (const [groupId, members] of dragGroups) {
+          const before = nodes.find((node) => node.id === groupId)
+          const after = next.find((node) => node.id === groupId)
+          if (!before || !after) continue
+          const dx = after.position.x - before.position.x
+          const dy = after.position.y - before.position.y
+          if (dx === 0 && dy === 0) continue
+          next = next.map((node) =>
+            members.has(node.id) && !moved.has(node.id)
+              ? { ...node, position: { x: node.position.x + dx, y: node.position.y + dy } }
+              : node,
+          )
+        }
+      }
+      set({ nodes: next })
+    },
 
     onEdgesChange: (changes) => set({ edges: changes.applyTo(get().edges) }),
 
@@ -104,14 +156,31 @@ export const useDiagramStore = create<DiagramState>()((set, get) => {
       return id
     },
 
-    renameElement: (id, label) => {
+    addGroup: (rect) => {
+      const id = crypto.randomUUID()
+      commit({ nodes: [...get().nodes, createGroupNode(id, rect, 'Groupe')] })
+      return id
+    },
+
+    addAnnotation: (position) => {
+      const id = crypto.randomUUID()
+      commit({ nodes: [...get().nodes, createAnnotationNode(id, position, 'Note')] })
+      return id
+    },
+
+    setNodeText: (id, value) => {
       const { nodes } = get()
       const target = nodes.find((node) => node.id === id)
-      if (!target || target.data.label === label) return
+      if (!target) return
+      const current = isAnnotation(target) ? target.data.text : target.data.label
+      if (current === value) return
       commit({
-        nodes: nodes.map((node) =>
-          node.id === id ? { ...node, data: { ...node.data, label } } : node,
-        ),
+        nodes: nodes.map((node) => {
+          if (node.id !== id) return node
+          return isAnnotation(node)
+            ? { ...node, data: { text: value } }
+            : ({ ...node, data: { ...node.data, label: value } } as DiagramNode)
+        }),
       })
     },
 
@@ -119,8 +188,14 @@ export const useDiagramStore = create<DiagramState>()((set, get) => {
       const { nodes, edges } = get()
       const source = nodes.find((node) => node.id === sourceId)
       const target = nodes.find((node) => node.id === targetId)
-      if (!source || !canConnect(source, target)) return null
+      const kind = linkKind(source, target)
+      if (!source || !kind) return null
       const id = crypto.randomUUID()
+      if (kind === 'association') {
+        commit({ edges: [...edges, createAssociationEdge(id, sourceId, targetId)] })
+        return id
+      }
+      if (!isElement(source)) return null
       const edge = createActivityEdge(id, sourceId, targetId, {
         label: '',
         number: numberFor(source, edges),
@@ -132,11 +207,11 @@ export const useDiagramStore = create<DiagramState>()((set, get) => {
     updateActivity: (id, data) => {
       const { edges } = get()
       const target = edges.find((edge) => edge.id === id)
-      if (!target || (target.data?.label === data.label && target.data?.number === data.number))
-        return
+      if (!isActivity(target)) return
+      if (target.data?.label === data.label && target.data?.number === data.number) return
       commit({
         edges: edges.map((edge) =>
-          edge.id === id ? { ...edge, data: { ...edge.data!, ...data } } : edge,
+          edge.id === id && isActivity(edge) ? { ...edge, data: { ...edge.data!, ...data } } : edge,
         ),
       })
     },
@@ -144,16 +219,17 @@ export const useDiagramStore = create<DiagramState>()((set, get) => {
     setBend: (id, bend) =>
       set({
         edges: get().edges.map((edge) =>
-          edge.id === id ? { ...edge, data: { ...edge.data!, bend } } : edge,
+          edge.id === id && isActivity(edge) ? { ...edge, data: { ...edge.data!, bend } } : edge,
         ),
       }),
 
     resetBend: (id) => {
       const { edges } = get()
-      if (!edges.find((edge) => edge.id === id)?.data?.bend) return
+      const target = edges.find((edge) => edge.id === id)
+      if (!isActivity(target) || !target.data?.bend) return
       commit({
         edges: edges.map((edge) => {
-          if (edge.id !== id || !edge.data) return edge
+          if (edge.id !== id || !isActivity(edge) || !edge.data) return edge
           const { bend: _removed, ...data } = edge.data
           return { ...edge, data }
         }),
@@ -169,13 +245,21 @@ export const useDiagramStore = create<DiagramState>()((set, get) => {
     cancelConnecting: () => set({ connectingFrom: null }),
     setEditingEdge: (id) => set({ editingEdgeId: id }),
 
-    beginDrag: () => set({ dragSnapshot: snapshot(get()) }),
+    beginDrag: (dragged = []) => {
+      const { nodes } = get()
+      const groups = new Map<string, Set<string>>()
+      for (const node of dragged) {
+        if (isGroup(node)) groups.set(node.id, groupMembers(node, nodes))
+      }
+      set({ dragSnapshot: snapshot(get()), dragGroups: groups.size ? groups : null })
+    },
 
     endDrag: () => {
       const { dragSnapshot, nodes, edges, history } = get()
       if (!dragSnapshot) return
       set({
         dragSnapshot: null,
+        dragGroups: null,
         history: sameLayout(dragSnapshot, { nodes, edges })
           ? history
           : record(history, dragSnapshot),

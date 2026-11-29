@@ -4,14 +4,14 @@ import { MoveUpRight } from 'lucide-react'
 import { useRef, useState, type KeyboardEvent } from 'react'
 import { canConnect } from '../model/activities'
 import { ICONS } from '../model/icons'
-import type { DiagramNode } from '../model/types'
+import type { DiagramElement } from '../model/types'
 import { useDiagramStore } from '../store/diagramStore'
 import { useReplayStore } from '../store/replayStore'
 
 const HANDLES = [Position.Top, Position.Right, Position.Bottom, Position.Left]
 
-export function ElementNode({ id, data, selected }: NodeProps<DiagramNode>) {
-  const renameElement = useDiagramStore((state) => state.renameElement)
+export function ElementNode({ id, data, selected }: NodeProps<DiagramElement>) {
+  const setNodeText = useDiagramStore((state) => state.setNodeText)
   const startConnecting = useDiagramStore((state) => state.startConnecting)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(data.label)
@@ -44,7 +44,7 @@ export function ElementNode({ id, data, selected }: NodeProps<DiagramNode>) {
     if (settled.current) return
     settled.current = true
     const label = draft.trim()
-    if (commit && label) renameElement(id, label)
+    if (commit && label) setNodeText(id, label)
     setEditing(false)
   }
 

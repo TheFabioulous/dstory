@@ -2,15 +2,20 @@ import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { NodeProps } from '@xyflow/react'
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { DiagramNode } from '../model/types'
+import type { DiagramElement } from '../model/types'
 import { useDiagramStore } from '../store/diagramStore'
 import { renderApp } from '../test/render'
 import { ElementNode } from './ElementNode'
 
 // Rendu isolé du nœud : le drag d3 de React Flow ne fonctionne pas sous jsdom.
 const renderNode = (id: string) => {
-  const node = useDiagramStore.getState().nodes.find((n) => n.id === id)!
-  const props = { id, data: node.data, selected: false, type: 'element' } as NodeProps<DiagramNode>
+  const node = useDiagramStore.getState().nodes.find((n) => n.id === id) as DiagramElement
+  const props = {
+    id,
+    data: node.data,
+    selected: false,
+    type: 'element',
+  } as NodeProps<DiagramElement>
   return renderApp(<ElementNode {...props} />)
 }
 
@@ -22,7 +27,8 @@ describe('ElementNode', () => {
     id = useDiagramStore.getState().addElement('person', { x: 0, y: 0 })
   })
 
-  const label = () => useDiagramStore.getState().nodes.find((node) => node.id === id)!.data.label
+  const label = () =>
+    (useDiagramStore.getState().nodes.find((node) => node.id === id) as DiagramElement).data.label
 
   it('renomme au double-clic puis Entrée', async () => {
     const user = userEvent.setup()

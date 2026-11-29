@@ -10,7 +10,24 @@ export type ElementData = {
   label: string
 }
 
-export type DiagramNode = Node<ElementData, 'element'>
+export type GroupData = { label: string }
+export type AnnotationData = { text: string }
+
+/** Acteur ou work object. */
+export type DiagramElement = Node<ElementData, 'element'>
+/** Cadre nommé autour de plusieurs éléments (origine au coin haut-gauche). */
+// Type React Flow « frame » (et non « group », qui a un style par défaut dans React Flow).
+export type DiagramGroup = Node<GroupData, 'frame'>
+/** Note de texte libre, reliable à un élément ou un groupe. */
+export type DiagramAnnotation = Node<AnnotationData, 'annotation'>
+export type DiagramNode = DiagramElement | DiagramGroup | DiagramAnnotation
+
+export const isElement = (node: DiagramNode | undefined): node is DiagramElement =>
+  node?.type === 'element'
+export const isGroup = (node: DiagramNode | undefined): node is DiagramGroup =>
+  node?.type === 'frame'
+export const isAnnotation = (node: DiagramNode | undefined): node is DiagramAnnotation =>
+  node?.type === 'annotation'
 
 /**
  * Courbure manuelle d'une activité, relative aux deux éléments (repère centre source → centre cible) :
@@ -26,4 +43,12 @@ export type ActivityData = {
   bend?: Bend
 }
 
-export type DiagramEdge = Edge<ActivityData, 'activity'>
+export type DiagramActivity = Edge<ActivityData, 'activity'>
+/** Liaison pointillée annotation ↔ élément ou groupe (ni flèche, ni numéro). */
+export type DiagramAssociation = Edge<Record<string, never>, 'association'>
+export type DiagramEdge = DiagramActivity | DiagramAssociation
+
+export const isActivity = (edge: DiagramEdge | undefined): edge is DiagramActivity =>
+  edge?.type === 'activity'
+export const isAssociation = (edge: DiagramEdge | undefined): edge is DiagramAssociation =>
+  edge?.type === 'association'

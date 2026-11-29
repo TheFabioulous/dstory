@@ -1,6 +1,6 @@
 import { EdgeChangeset, NodeChangeset } from '@xyflow/react'
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { DiagramEdge, DiagramNode } from '../model/types'
+import type { DiagramEdge, DiagramElement, DiagramNode } from '../model/types'
 import { useDiagramStore } from './diagramStore'
 
 const store = () => useDiagramStore.getState()
@@ -28,15 +28,15 @@ describe('diagramStore', () => {
 
   it('renomme un élément, annulable', () => {
     const id = store().addElement('mail', { x: 0, y: 0 })
-    store().renameElement(id, 'Facture')
-    expect(store().nodes[0].data.label).toBe('Facture')
+    store().setNodeText(id, 'Facture')
+    expect((store().nodes[0] as DiagramElement).data.label).toBe('Facture')
     store().undo()
-    expect(store().nodes[0].data.label).toBe('Email')
+    expect((store().nodes[0] as DiagramElement).data.label).toBe('Email')
   })
 
   it('ignore un renommage identique', () => {
     const id = store().addElement('mail', { x: 0, y: 0 })
-    store().renameElement(id, 'Email')
+    store().setNodeText(id, 'Email')
     expect(store().history.past).toHaveLength(1)
   })
 
@@ -180,5 +180,85 @@ describe('activités', () => {
     expect(store().edges[0].data?.bend).toBeUndefined()
     store().undo()
     expect(store().edges[0].data?.bend).toEqual({ along: 0.4, offset: 25 })
+  })
+
+  describe('groupes et annotations', () => {
+    const position = (id: string) => store().nodes.find((node) => node.id === id)!.position
+    // Les éléments ne sont pas mesurés dans ce test : taille 0, centre = position.
+    const setup = () => {
+      const group = store().addGroup({ x: 0, y: 0, width: 300, height: 200 })
+      const inside = store().addElement('person', { x: 100, y: 100 })
+      const outside = store().addElement('document', { x: 500, y: 100 })
+      return { group, inside, outside }
+    }
+    const dragGroup = (group: string, steps: number[]) => {
+      store().beginDrag([store().nodes.find((node) => node.id === group)!])
+      for (const x of steps) {
+        store().onNodesChange(
+          changes({ id: group, type: 'position', position: { x, y: 0 }, dragging: true }),
+        )
+      }
+      store().endDrag()
+    }
+
+    it('déplacer un groupe emmène son contenu, en une seule entrée d’historique', () => {
+      const { group, inside, outside } = setup()
+      const before = store().history.past.length
+      dragGroup(group, [10, 30, 50])
+      expect(position(group)).toEqual({ x: 50, y: 0 })
+      expect(position(inside)).toEqual({ x: 150, y: 100 })
+      expect(position(outside)).toEqual({ x: 500, y: 100 })
+      expect(store().history.past).toHaveLength(before + 1)
+      store().undo()
+      expect(position(inside)).toEqual({ x: 100, y: 100 })
+    })
+
+    it('un redimensionnement compte pour une seule entrée', () => {
+      const { group } = setup()
+      const before = store().history.past.length
+      store().beginDrag()
+      for (const width of [320, 360]) {
+        store().onNodesChange(
+          changes({
+            id: group,
+            type: 'dimensions',
+            dimensions: { width, height: 200 },
+            resizing: true,
+            setAttributes: true,
+          }),
+        )
+      }
+      store().endDrag()
+      expect(store().nodes.find((n) => n.id === group)!.width).toBe(360)
+      expect(store().history.past).toHaveLength(before + 1)
+    })
+
+    it('relie une annotation par une association (sans éditeur ni numéro)', () => {
+      const { group, inside, outside } = setup()
+      const note = store().addAnnotation({ x: 0, y: 300 })
+      const toElement = store().connect(note, inside)!
+      const toGroup = store().connect(group, note)!
+      expect(store().edges.map((e) => e.type)).toEqual(['association', 'association'])
+      expect([toElement, toGroup].includes(store().editingEdgeId ?? '')).toBe(false)
+      expect(store().connect(group, outside)).toBeNull()
+    })
+
+    it('modifie le texte d’une annotation et le nom d’un groupe', () => {
+      const { group } = setup()
+      const note = store().addAnnotation({ x: 0, y: 300 })
+      store().setNodeText(note, 'Ligne 1\nLigne 2')
+      store().setNodeText(group, 'Back-office')
+      const nodes = Object.fromEntries(store().nodes.map((n) => [n.id, n.data]))
+      expect(nodes[note]).toEqual({ text: 'Ligne 1\nLigne 2' })
+      expect(nodes[group]).toEqual({ label: 'Back-office' })
+    })
+
+    it('supprimer un groupe garde son contenu', async () => {
+      const { group, inside } = setup()
+      await store().beforeDelete()
+      store().onNodesChange(changes({ id: group, type: 'remove' }))
+      expect(store().nodes.map((n) => n.id)).toContain(inside)
+      expect(store().nodes.map((n) => n.id)).not.toContain(group)
+    })
   })
 })
