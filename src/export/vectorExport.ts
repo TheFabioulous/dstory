@@ -1,6 +1,7 @@
 import { elementToSVG } from 'dom-to-svg'
 import { imageFrame, type ImageOptions } from './imageExport'
 import type { Rect } from '../model/geometry'
+import { canvasColorResolver, hexifySvgColors } from './hexColors'
 import { renderInThemedFrame } from './themedFrame'
 
 const PNG_PIXEL_RATIO = 2
@@ -35,6 +36,8 @@ export async function renderVectorSvg(
       rect.setAttribute('fill', themed.background)
       svg.insertBefore(rect, svg.firstChild)
     }
+    // Couleurs en hexadécimal : oklch / oklab (Tailwind 4) ne sont pas lus par tous les logiciels.
+    hexifySvgColors(svg, canvasColorResolver())
     return {
       svg: new XMLSerializer().serializeToString(svgDocument),
       width: frame.width,

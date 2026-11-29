@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { bendFromPoint, type Box } from '../../canvas/floating'
+import { nearestColor, type ColorKey } from '../../model/colors'
 import { EGON_ICONS, FALLBACK_ICON } from '../../model/icons'
 import {
   DEFAULT_ICON_SET,
@@ -28,7 +29,6 @@ const WORK_OBJECT = 'domainStory:workObject'
 const EGON_ELEMENT_SIZE = 75
 /** En deçà (px), un coude egon est considéré comme aligné : pas de courbure. */
 const BEND_THRESHOLD = 4
-const DEFAULT_COLORS = new Set(['', 'black', '#000', '#000000', '#000000ff'])
 
 const pointSchema = z.object({ x: z.number(), y: z.number() })
 const businessObjectSchema = z
@@ -111,7 +111,7 @@ export function extractEgonJson(
   }
 }
 
-type Element = { kind: ElementKind; icon: IconKey; label: string; box: Box }
+type Element = { kind: ElementKind; icon: IconKey; label: string; box: Box; color: ColorKey | null }
 
 const boxOfObject = (object: BusinessObject, defaultSize: number): Box => ({
   x: object.x ?? 0,
@@ -242,6 +242,8 @@ export function egonToDocument(raw: unknown, fileName: string, now = new Date())
       icon,
       label,
       box: boxOfObject(object, EGON_ELEMENT_SIZE),
+      // Couleur egon (hex libre) ramenée à la plus proche de la palette ; noir : par défaut.
+      color: nearestColor(object.pickedColor),
     })
   }
   if (unknownIcons.size) {
@@ -253,6 +255,7 @@ export function egonToDocument(raw: unknown, fileName: string, now = new Date())
     .filter((object) => object.type === 'domainStory:group')
     .map((object) => {
       const box = boxOfObject(object, 0)
+      const color = nearestColor(object.pickedColor)
       return {
         id: object.id,
         label: object.name?.trim() || 'Groupe',
@@ -260,6 +263,7 @@ export function egonToDocument(raw: unknown, fileName: string, now = new Date())
         y: box.y,
         width: object.width || 300,
         height: object.height || 200,
+        ...(color ? { color } : {}),
       }
     })
   const annotations = objects
@@ -327,8 +331,16 @@ export function egonToDocument(raw: unknown, fileName: string, now = new Date())
     )
   }
 
-  if (objects.some((object) => !DEFAULT_COLORS.has((object.pickedColor ?? '').toLowerCase()))) {
-    warnings.push('Couleurs non reprises : DStory n’a pas encore de couleurs.')
+  // Seuls les acteurs, objets et groupes ont une couleur dans DStory.
+  const uncolored = objects.filter(
+    (object) =>
+      !object.type.startsWith(ACTOR) &&
+      !object.type.startsWith(WORK_OBJECT) &&
+      object.type !== 'domainStory:group' &&
+      nearestColor(object.pickedColor) !== null,
+  )
+  if (uncolored.length) {
+    warnings.push('Couleurs des activités et annotations non reprises.')
   }
   if (invalid) {
     warnings.push(`${plural(invalid, 'élément illisible ignoré', 'éléments illisibles ignorés')}.`)
@@ -343,7 +355,8 @@ export function egonToDocument(raw: unknown, fileName: string, now = new Date())
 
   const toElement = ([id, element]: [string, Element]) => {
     const center = centerOf(element.box)
-    return { id, icon: element.icon, label: element.label, x: center.x, y: center.y }
+    const color = element.color ? { color: element.color } : {}
+    return { id, icon: element.icon, label: element.label, x: center.x, y: center.y, ...color }
   }
   const document: DstoryDocument = {
     format: DOCUMENT_FORMAT,

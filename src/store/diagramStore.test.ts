@@ -447,3 +447,27 @@ describe('grille magnétique', () => {
     usePreferencesStore.setState({ snapToGrid: false })
   })
 })
+
+describe('couleurs', () => {
+  beforeEach(() => store().reset())
+
+  it('colore éléments et cadres en une étape, ignore les annotations, retire avec null', () => {
+    const a = store().addElement('actor', 'person', { x: 0, y: 0 })
+    const g = store().addGroup({ x: 0, y: 0, width: 200, height: 100 })
+    const n = store().addAnnotation({ x: 0, y: 0 })
+    const before = store().history.past.length
+    store().setNodeColor([a, g, n], 'green')
+    expect(store().history.past.length).toBe(before + 1)
+    const colorOf = (id: string) => {
+      const node = store().nodes.find((x) => x.id === id)
+      return node && 'color' in node.data ? node.data.color : undefined
+    }
+    expect([colorOf(a), colorOf(g), colorOf(n)]).toEqual(['green', 'green', undefined])
+    store().setNodeColor([a, g], 'green')
+    expect(store().history.past.length).toBe(before + 1)
+    store().setNodeColor([a], null)
+    expect(colorOf(a)).toBeUndefined()
+    store().undo()
+    expect(colorOf(a)).toBe('green')
+  })
+})

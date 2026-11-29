@@ -20,7 +20,10 @@ import {
   type AlignMode,
   type Delta,
 } from '../model/geometry'
+import type { ColorKey } from '../model/colors'
+import { isElement, isGroup } from '../model/types'
 import { useDiagramStore } from '../store/diagramStore'
+import { ColorButton } from './ColorButton'
 
 /** Bouton « Encadrer » : crée un cadre de groupe ajusté autour des nœuds donnés. */
 export function FrameSelectionButton({ ids }: { ids: string[] }) {
@@ -108,11 +111,25 @@ export function SelectionToolbar() {
   const selected = useDiagramStore(
     useShallow((state) => state.nodes.filter((node) => node.selected).map((node) => node.id)),
   )
+  // Éléments et cadres sélectionnés (les annotations n'ont pas de couleur), et leur couleur commune.
+  const colorable = useDiagramStore(
+    useShallow((state) =>
+      state.nodes
+        .filter((node) => node.selected && (isElement(node) || isGroup(node)))
+        .map(
+          (node) => `${node.id}:${((isElement(node) || isGroup(node)) && node.data.color) || ''}`,
+        ),
+    ),
+  )
   if (selected.length < 2) return null
+  const colorIds = colorable.map((entry) => entry.split(':')[0])
+  const colors = new Set(colorable.map((entry) => entry.split(':')[1]))
+  const common = colors.size === 1 ? ([...colors][0] as ColorKey | '') || null : undefined
   return (
     <NodeToolbar nodeId={selected} isVisible position={Position.Top}>
       <div className="flex gap-1">
         <AlignMenu ids={selected} />
+        {colorIds.length > 0 && <ColorButton ids={colorIds} current={common} />}
         <FrameSelectionButton ids={selected} />
       </div>
     </NodeToolbar>

@@ -1,4 +1,5 @@
 import { MarkerType, type XYPosition } from '@xyflow/react'
+import type { ColorKey } from './colors'
 import type { Rect } from './geometry'
 import type {
   ActivityData,
@@ -28,7 +29,12 @@ export const GROUP_MIN_SIZE = { width: 120, height: 80 }
 export type { Rect } from './geometry'
 
 /** Groupe : repéré par son coin haut-gauche, derrière tout le reste (edges compris). */
-export const createGroupNode = (id: string, rect: Rect, label: string): DiagramGroup => ({
+export const createGroupNode = (
+  id: string,
+  rect: Rect,
+  label: string,
+  color?: ColorKey,
+): DiagramGroup => ({
   id,
   type: 'frame',
   position: { x: rect.x, y: rect.y },
@@ -36,7 +42,7 @@ export const createGroupNode = (id: string, rect: Rect, label: string): DiagramG
   width: rect.width,
   height: rect.height,
   zIndex: -1,
-  data: { label },
+  data: color ? { label, color } : { label },
 })
 
 /** Annotation : repérée par son coin haut-gauche (largeur fixe, cf. AnnotationNode). */

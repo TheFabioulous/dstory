@@ -48,7 +48,15 @@ describe('import egon', () => {
   it('reprend groupes et annotations (coin haut-gauche)', () => {
     const { document } = convert()
     expect(document.groups).toEqual([
-      { id: 'shape_cadre', label: 'Front office', x: 50, y: 50, width: 400, height: 200 },
+      {
+        id: 'shape_cadre',
+        label: 'Front office',
+        x: 50,
+        y: 50,
+        width: 400,
+        height: 200,
+        color: 'blue',
+      },
     ])
     expect(document.annotations).toEqual([{ id: 'shape_note', text: 'À valider', x: 600, y: 300 }])
   })
@@ -82,7 +90,17 @@ describe('import egon', () => {
       '1 activité ignorée (pas entre un acteur et un objet, ou élément manquant).',
     )
     expect(repairs).toContain('1 liaison ignorée (seules les liaisons d’annotation sont reprises).')
-    expect(repairs).toContain('Couleurs non reprises : DStory n’a pas encore de couleurs.')
+    expect(repairs).toContain('Couleurs des activités et annotations non reprises.')
+  })
+
+  it('reprend les couleurs des éléments et des groupes (couleur de palette la plus proche)', () => {
+    const { document } = convert()
+    const byId = Object.fromEntries(
+      [...document.actors, ...document.workObjects].map((e) => [e.id, e.color]),
+    )
+    expect(byId.shape_appel).toBe('red')
+    expect(byId.shape_client).toBeUndefined()
+    expect(document.groups[0].color).toBe('blue')
   })
 
   it('lit la story cachée dans un .egn.svg écrit comme egon (%3CDST%3E…%3C/DST%3E)', () => {

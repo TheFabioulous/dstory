@@ -98,6 +98,22 @@ describe('document', () => {
     })
   })
 
+  it('conserve la couleur des éléments et des cadres, et refuse une couleur inconnue', () => {
+    const doc = structuredClone(valid())
+    doc.actors[0].color = 'red'
+    doc.groups.push({ id: 'g', label: 'G', x: 0, y: 0, width: 100, height: 80, color: 'teal' })
+    const parsed = parseDocument(JSON.parse(JSON.stringify(doc)))
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) return
+    const back = fromDocument(parsed.document)
+    expect(toDocument(meta, back.nodes, back.edges, parsed.document.iconSet)).toEqual(doc)
+    const bad = parseDocument({
+      ...JSON.parse(JSON.stringify(doc)),
+      actors: [{ ...doc.actors[0], color: 'fuchsia' }],
+    })
+    expect(bad.ok).toBe(false)
+  })
+
   it('refuse ce qui n’est pas un document DStory', () => {
     expect(parseDocument(null)).toEqual({ ok: false, error: 'Ce n’est pas un document DStory.' })
     expect(parseDocument({ format: 'egon' }).ok).toBe(false)

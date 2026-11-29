@@ -1,9 +1,11 @@
 import { Text, TextInput } from '@mantine/core'
-import { NodeResizer, type NodeProps } from '@xyflow/react'
+import { NodeResizer, NodeToolbar, Position, type NodeProps } from '@xyflow/react'
+import { COLORS } from '../model/colors'
 import { GROUP_MIN_SIZE } from '../model/factories'
 import type { DiagramGroup } from '../model/types'
 import { useDiagramStore } from '../store/diagramStore'
 import { useReplayStore } from '../store/replayStore'
+import { ColorButton } from './ColorButton'
 import { useInlineEdit } from './useInlineEdit'
 
 /** Cadre nommé, derrière les éléments ; le déplacer emmène son contenu (cf. diagramStore). */
@@ -13,14 +15,28 @@ export function GroupNode({ id, data, selected }: NodeProps<DiagramGroup>) {
   const endDrag = useDiagramStore((state) => state.endDrag)
   const replaying = useReplayStore((state) => state.active)
   const edit = useInlineEdit(data.label, (value) => setNodeText(id, value.trim() || 'Groupe'))
+  // Plusieurs nœuds sélectionnés : c'est la barre de la sélection qui s'affiche (SelectionToolbar).
+  const soleSelection = useDiagramStore(
+    (state) => state.nodes.filter((node) => node.selected).length <= 1,
+  )
+  const frame = data.color
+    ? COLORS[data.color].frameClass
+    : 'border-gray-400 bg-gray-500/5 dark:border-gray-500'
 
   return (
     <div
       data-testid="group-node"
-      className={`h-full w-full rounded-lg border-2 border-dashed bg-gray-500/5 ${
-        selected ? 'border-blue-500' : 'border-gray-400 dark:border-gray-500'
+      // Sélection : anneau bleu (comme les éléments), le cadre garde sa couleur.
+      className={`h-full w-full rounded-lg border-2 border-dashed ${frame} ${
+        selected ? 'ring-2 ring-blue-500' : ''
       }`}
     >
+      <NodeToolbar
+        isVisible={selected && soleSelection && !edit.editing && !replaying}
+        position={Position.Top}
+      >
+        <ColorButton ids={[id]} current={data.color ?? null} />
+      </NodeToolbar>
       <NodeResizer
         isVisible={selected && !replaying}
         minWidth={GROUP_MIN_SIZE.width}

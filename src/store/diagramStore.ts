@@ -10,6 +10,7 @@ import {
   type Rect,
 } from '../model/factories'
 import { frameAround, groupMembers, nodeRect, snapPoint } from '../model/geometry'
+import type { ColorKey } from '../model/colors'
 import { ICONS } from '../model/icons'
 import { DEFAULT_ICON_SET, sameIconSet, withUsedIcons, type IconSet } from '../model/iconSet'
 import type { DstoryDocument } from '../persistence/document'
@@ -80,6 +81,8 @@ type DiagramState = {
   /** Change l'icône d'un élément (son type acteur / objet ne change pas), annulable. */
   setElementIcon: (id: string, icon: IconKey) => void
   setIconSet: (iconSet: IconSet) => void
+  /** Couleur des éléments et cadres parmi `ids` (`null` : couleur par défaut), annulable. */
+  setNodeColor: (ids: string[], color: ColorKey | null) => void
   connect: (sourceId: string, targetId: string) => string | null
   /** Met à jour le verbe et le numéro (la courbure est conservée). */
   updateActivity: (id: string, data: Pick<ActivityData, 'label' | 'number'>) => void
@@ -307,6 +310,26 @@ export const useDiagramStore = create<DiagramState>()((set, get) => {
             ? { ...node, data: { ...node.data, icon, label } }
             : node,
         ),
+      })
+    },
+
+    setNodeColor: (ids, color) => {
+      const wanted = new Set(ids)
+      const { nodes } = get()
+      const targets = nodes.filter(
+        (node) =>
+          wanted.has(node.id) &&
+          (isElement(node) || isGroup(node)) &&
+          (node.data.color ?? null) !== color,
+      )
+      if (targets.length === 0) return
+      const changed = new Set(targets.map((node) => node.id))
+      commit({
+        nodes: nodes.map((node) => {
+          if (!changed.has(node.id) || !(isElement(node) || isGroup(node))) return node
+          const { color: _previous, ...data } = node.data
+          return { ...node, data: color ? { ...data, color } : data } as DiagramNode
+        }),
       })
     },
 

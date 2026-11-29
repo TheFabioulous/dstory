@@ -1,4 +1,5 @@
 import type { Edge, Node } from '@xyflow/react'
+import type { ColorKey } from './colors'
 import type { IconKey } from './icons'
 
 export type { IconKey }
@@ -10,9 +11,11 @@ export type ElementData = {
   kind: ElementKind
   icon: IconKey
   label: string
+  /** Couleur de l'icône ; absente : couleur par défaut. */
+  color?: ColorKey
 }
 
-export type GroupData = { label: string }
+export type GroupData = { label: string; color?: ColorKey }
 export type AnnotationData = { text: string }
 
 /** Acteur ou work object. */

@@ -93,4 +93,12 @@ describe('fragment', () => {
     const numbers = pasted.edges.filter(isActivity).map((edge) => edge.data?.number)
     expect(numbers).toEqual([10, null, 10, 12])
   })
+
+  it('garde la couleur au collage', () => {
+    const base = actor('a', 0)
+    const colored = { ...base, data: { ...base.data, color: 'pink' as const } }
+    const doc = roundTrip([colored], [])!
+    const pasted = instantiateFragment(doc, { x: 0, y: 0 }, 1)
+    expect(pasted.nodes[0].data).toMatchObject({ color: 'pink' })
+  })
 })

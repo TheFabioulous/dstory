@@ -52,7 +52,7 @@ export const egonStory = {
         y: 50,
         width: 400,
         height: 200,
-        pickedColor: 'black',
+        pickedColor: '#1d4ed8',
       },
       {
         id: 'shape_note',
@@ -70,6 +70,7 @@ export const egonStory = {
         number: 1,
         source: 'shape_client',
         target: 'shape_commande',
+        pickedColor: '#22c55e',
         waypoints: [
           { x: 175, y: 137, original: { x: 137.5, y: 137.5 } },
           { x: 300, y: 137, original: { x: 337.5, y: 137.5 } },

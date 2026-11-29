@@ -2,8 +2,10 @@ import { ActionIcon, Popover, Text, TextInput, Tooltip } from '@mantine/core'
 import { NodeToolbar, Position, type NodeProps } from '@xyflow/react'
 import { MoveUpRight, Shapes } from 'lucide-react'
 import { useRef, useState, type KeyboardEvent } from 'react'
+import { COLORS } from '../model/colors'
 import { ICONS } from '../model/icons'
 import { IconPicker } from '../palette/IconPicker'
+import { ColorButton } from './ColorButton'
 import { NodeHandles } from './NodeHandles'
 import { FrameSelectionButton } from './SelectionToolbar'
 import type { DiagramElement } from '../model/types'
@@ -101,11 +103,16 @@ export function ElementNode({ id, data, selected }: NodeProps<DiagramElement>) {
               />
             </Popover.Dropdown>
           </Popover>
+          <ColorButton ids={[id]} current={data.color ?? null} />
           <FrameSelectionButton ids={[id]} />
         </div>
       </NodeToolbar>
       <NodeHandles id={id} selected={selected} />
-      <Icon size={40} strokeWidth={1.5} className="text-gray-800 dark:text-gray-100" />
+      <Icon
+        size={40}
+        strokeWidth={1.5}
+        className={data.color ? COLORS[data.color].iconClass : 'text-gray-800 dark:text-gray-100'}
+      />
       {editing ? (
         <TextInput
           size="xs"

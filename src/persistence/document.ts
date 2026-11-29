@@ -9,6 +9,7 @@ import {
   createGroupNode,
 } from '../model/factories'
 import { nodeRect } from '../model/geometry'
+import { COLOR_KEYS } from '../model/colors'
 import { ICONS } from '../model/icons'
 import { DEFAULT_ICON_SET, normalizeIconSet, withUsedIcons, type IconSet } from '../model/iconSet'
 import {
@@ -38,6 +39,7 @@ const elementSchema = z.object({
   label: z.string(),
   x: z.number(),
   y: z.number(),
+  color: z.enum(COLOR_KEYS).optional(),
 })
 
 const iconSetSchema = z.object({
@@ -62,6 +64,7 @@ const groupSchema = z.object({
   y: z.number(),
   width: z.number().positive(),
   height: z.number().positive(),
+  color: z.enum(COLOR_KEYS).optional(),
 })
 
 const annotationSchema = z.object({
@@ -225,6 +228,7 @@ const toNode =
         kind,
         icon: element.icon,
         label: element.label,
+        ...(element.color ? { color: element.color } : {}),
       },
     )
 
@@ -234,6 +238,7 @@ const toElement = (node: DiagramElement): ElementEntry => ({
   label: node.data.label,
   x: node.position.x,
   y: node.position.y,
+  ...(node.data.color ? { color: node.data.color } : {}),
 })
 
 const isKind =
@@ -247,7 +252,7 @@ function fromDocumentNodes(
 ): DiagramNode[] {
   return [
     // Les groupes d'abord : ils restent derrière (zIndex -1 de toute façon).
-    ...doc.groups.map((g) => createGroupNode(g.id, g, g.label)),
+    ...doc.groups.map((g) => createGroupNode(g.id, g, g.label, g.color)),
     ...doc.actors.map(toNode('actor')),
     ...doc.workObjects.map(toNode('workObject')),
     ...doc.annotations.map((a) => createAnnotationNode(a.id, { x: a.x, y: a.y }, a.text)),
@@ -279,7 +284,8 @@ export function toDocument(
     })),
     groups: nodes.filter(isGroup).map((node) => {
       const { x, y, width, height } = nodeRect(node)
-      return { id: node.id, label: node.data.label, x, y, width, height }
+      const color = node.data.color ? { color: node.data.color } : {}
+      return { id: node.id, label: node.data.label, x, y, width, height, ...color }
     }),
     annotations: nodes.filter(isAnnotation).map((node) => ({
       id: node.id,
