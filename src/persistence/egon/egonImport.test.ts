@@ -170,8 +170,8 @@ describe('import egon', () => {
   it('reprend le jeu d’icônes egon, complété des icônes utilisées', () => {
     const result = readEgon('commande.egn.svg', egonV3Svg())
     if (!result.ok) throw new Error(result.error)
-    // Jeu egon : Person en acteur, Book en objet ; Book sert aussi d'acteur (déjà dans le jeu).
-    expect(result.document.iconSet?.actors).toEqual(['person', 'group'])
+    // Jeu egon : Person en acteur, Book en objet. Book sert aussi d'acteur : il rejoint les acteurs.
+    expect(result.document.iconSet?.actors).toEqual(['person', 'group', 'book'])
     expect(result.document.iconSet?.workObjects).toEqual(['book', 'document', 'call'])
   })
 

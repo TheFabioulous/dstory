@@ -16,7 +16,8 @@ export function IconPicker({
   onPick,
 }: {
   kind: ElementKind
-  value: IconKey
+  /** Icône actuelle, mise en avant ; absente pour une création. */
+  value?: IconKey
   onPick: (icon: IconKey) => void
 }) {
   const iconSet = useDiagramStore((state) => state.iconSet)
@@ -25,7 +26,7 @@ export function IconPicker({
   const others = SELECTABLE_ICONS.filter((icon) => !inPalette.includes(icon))
   const sections = [
     {
-      title: kind === 'actor' ? 'Acteurs de la palette' : 'Objets de la palette',
+      title: kind === 'actor' ? 'Acteurs de la palette' : 'Objets du travail de la palette',
       icons: inPalette,
     },
     { title: 'Autres icônes', icons: others },

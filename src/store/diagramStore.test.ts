@@ -1,6 +1,8 @@
 import { EdgeChangeset, NodeChangeset } from '@xyflow/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { DiagramEdge, DiagramElement, DiagramNode } from '../model/types'
+import { parseFragment } from '../persistence/fragment'
+import { usePreferencesStore } from './preferencesStore'
 import { useDiagramStore } from './diagramStore'
 
 const store = () => useDiagramStore.getState()
@@ -328,5 +330,120 @@ describe('cadres de groupe', () => {
     expect(store().drawingFrame).toBe(false)
     store().startDrawingFrame()
     expect(store().connectingFrom).toBeNull()
+  })
+})
+
+describe('copier, coller, dupliquer', () => {
+  beforeEach(() => store().reset())
+
+  const measured = { width: 40, height: 60 }
+  const setup = () => {
+    const a = store().addElement('actor', 'person', { x: 0, y: 0 })
+    const d = store().addElement('workObject', 'document', { x: 200, y: 0 })
+    store().connect(a, d)
+    useDiagramStore.setState({
+      nodes: store().nodes.map((node) => ({ ...node, measured, selected: true })),
+    })
+    return { a, d }
+  }
+
+  it('colle en une seule étape annulable, décalé, sélectionné, numéro à la suite', () => {
+    setup()
+    const fragment = store().copySelection()!
+    const doc = parseFragment(JSON.parse(JSON.stringify(fragment)))!
+    store().pasteFragment(doc)
+    expect(store().nodes).toHaveLength(4)
+    const pasted = store().nodes.filter((node) => node.selected)
+    expect(pasted.map((node) => node.position)).toEqual([
+      { x: 32, y: 32 },
+      { x: 232, y: 32 },
+    ])
+    expect(store().edges.map((edge) => edge.data?.number)).toEqual([1, 2])
+    store().pasteFragment(doc)
+    expect(store().nodes.filter((node) => node.selected)[0].position).toEqual({ x: 64, y: 64 })
+    store().undo()
+    store().undo()
+    expect(store().nodes).toHaveLength(2)
+  })
+
+  it('duplique la sélection sur place, décalée', () => {
+    setup()
+    store().duplicateSelection()
+    expect(store().nodes).toHaveLength(4)
+    expect(store().edges).toHaveLength(2)
+  })
+
+  it('ajoute au jeu d’icônes une icône collée qui n’y est pas', () => {
+    const a = store().addElement('workObject', 'book', { x: 0, y: 0 })
+    useDiagramStore.setState({
+      nodes: store().nodes.map((node) => ({ ...node, selected: node.id === a })),
+    })
+    const doc = parseFragment(store().copySelection())!
+    store().load({ nodes: [], edges: [], iconSet: { actors: ['person'], workObjects: [] } })
+    store().pasteFragment(doc)
+    expect(store().iconSet.workObjects).toEqual(['book'])
+  })
+
+  it('supprime la sélection et les liens de ses nœuds en une étape', () => {
+    const { a } = setup()
+    useDiagramStore.setState({
+      nodes: store().nodes.map((node) => ({ ...node, selected: node.id === a })),
+    })
+    store().deleteSelection()
+    expect(store().nodes).toHaveLength(1)
+    expect(store().edges).toHaveLength(0)
+    store().undo()
+    expect(store().edges).toHaveLength(1)
+  })
+})
+
+describe('création reliée et déplacements', () => {
+  beforeEach(() => store().reset())
+
+  it('crée l’élément relié en une étape, verbe en édition', () => {
+    const a = store().addElement('actor', 'person', { x: 0, y: 0 })
+    const id = store().addConnectedElement(a, 'workObject', 'mail', { x: 200, y: 0 })!
+    const edge = store().edges[0]
+    expect(edge).toMatchObject({ source: a, target: id, data: { number: 1 } })
+    expect(store().editingEdgeId).toBe(edge.id)
+    store().undo()
+    expect(store().nodes).toHaveLength(1)
+    expect(store().edges).toHaveLength(0)
+  })
+
+  it('refuse un élément du même type que la source', () => {
+    const a = store().addElement('actor', 'person', { x: 0, y: 0 })
+    expect(store().addConnectedElement(a, 'actor', 'group', { x: 0, y: 0 })).toBeNull()
+  })
+
+  it('déplace des nœuds en une étape', () => {
+    const a = store().addElement('actor', 'person', { x: 0, y: 0 })
+    store().moveNodes(new Map([[a, { dx: 10, dy: -5 }]]))
+    expect(store().nodes[0].position).toEqual({ x: 10, y: -5 })
+    store().undo()
+    expect(store().nodes[0].position).toEqual({ x: 0, y: 0 })
+  })
+})
+
+describe('grille magnétique', () => {
+  beforeEach(() => store().reset())
+
+  it('accroche à la grille la position d’un nœud glissé quand elle est active', () => {
+    const a = store().addElement('actor', 'person', { x: 0, y: 0 })
+    const drag = (x: number, y: number) =>
+      store().onNodesChange(
+        changes({ id: a, type: 'position', position: { x, y }, dragging: true }),
+      )
+    drag(23, 9)
+    expect(store().nodes[0].position).toEqual({ x: 23, y: 9 })
+    usePreferencesStore.setState({ snapToGrid: true })
+    drag(23, 9)
+    expect(store().nodes[0].position).toEqual({ x: 16, y: 16 })
+    // Le relâcher renvoie la position brute : elle reste accrochée.
+    store().onNodesChange(
+      changes({ id: a, type: 'position', position: { x: 41, y: 9 }, dragging: false }),
+    )
+    expect(store().nodes[0].position).toEqual({ x: 48, y: 16 })
+    usePreferencesStore.setState({ snapToGrid: false })
   })
 })

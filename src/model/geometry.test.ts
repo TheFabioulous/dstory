@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { createAnnotationNode, createElementNode, createGroupNode } from './factories'
-import { frameAround, groupMembers, nodeRect, rectBetween } from './geometry'
+import {
+  alignRects,
+  distributeRects,
+  frameAround,
+  groupMembers,
+  nodeRect,
+  rectBetween,
+  snapPoint,
+} from './geometry'
 
 // Éléments mesurés 40×60, centrés sur leur position (nodeOrigin 0,5).
 const element = (id: string, x: number, y: number) => ({
@@ -59,5 +67,38 @@ describe('frameAround', () => {
       width: 40,
       height: 60,
     })
+  })
+})
+
+describe('alignement et grille', () => {
+  const rects = [
+    { x: 0, y: 0, width: 40, height: 60 },
+    { x: 100, y: 30, width: 80, height: 20 },
+    { x: 300, y: 10, width: 40, height: 40 },
+  ]
+
+  it.each([
+    ['left', [0, -100, -300], 'dx'],
+    ['right', [300, 160, 0], 'dx'],
+    ['center', [150, 30, -150], 'dx'],
+    ['top', [0, -30, -10], 'dy'],
+    ['bottom', [0, 10, 10], 'dy'],
+    ['middle', [0, -10, 0], 'dy'],
+  ] as const)('aligne : %s', (mode, expected, axis) => {
+    expect(alignRects(rects, mode).map((delta) => delta[axis])).toEqual(expected)
+  })
+
+  it('répartit avec des espaces égaux, extrêmes immobiles', () => {
+    const deltas = distributeRects(rects, 'horizontal')
+    // Largeurs 40 + 80 + 40 sur 340 px : deux espaces de 90 px.
+    expect(deltas.map((delta) => delta.dx)).toEqual([0, 30, 0])
+    expect(distributeRects(rects.slice(0, 2), 'horizontal')).toEqual([
+      { dx: 0, dy: 0 },
+      { dx: 0, dy: 0 },
+    ])
+  })
+
+  it('accroche un point à la grille', () => {
+    expect(snapPoint({ x: 23, y: -9 })).toEqual({ x: 16, y: -16 })
   })
 })

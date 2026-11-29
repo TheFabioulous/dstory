@@ -87,14 +87,14 @@ describe('document', () => {
     })
   })
 
-  it('garde le jeu d’icônes enregistré, sans doublon ni icône de repli', () => {
+  it('garde le jeu d’icônes enregistré, sans doublon ni icône de repli (acteur et objet permis)', () => {
     const parsed = parseDocument({
       ...valid(),
       iconSet: { actors: ['book', 'otherActor', 'book'], workObjects: ['book', 'euro'] },
     })
     expect(parsed.ok && parsed.document.iconSet).toEqual({
       actors: ['book'],
-      workObjects: ['euro'],
+      workObjects: ['book', 'euro'],
     })
   })
 

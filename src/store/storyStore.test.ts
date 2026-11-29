@@ -189,4 +189,37 @@ describe('storyStore', () => {
       })
     })
   })
+
+  describe('dossiers', () => {
+    it('crée une story ou importe un fichier directement dans un dossier', async () => {
+      story().init()
+      const folderId = story().createFolder('Commandes')!
+      story().create(folderId)
+      expect(story().stories.find((s) => s.id === story().meta?.id)?.folderId).toBe(folderId)
+      const doc = emptyDocument('Importée')
+      await story().importFile(new File([serializeStory(doc)], 'x.dstory.json'), folderId)
+      expect(story().stories.find((s) => s.id === doc.id)?.folderId).toBe(folderId)
+    })
+
+    it('garde le dossier après un enregistrement automatique', () => {
+      story().init()
+      const folderId = story().createFolder('Commandes')!
+      story().moveStory(story().meta!.id, folderId)
+      diagram().addElement('actor', 'person', { x: 0, y: 0 })
+      story().saveNow()
+      expect(story().stories.find((s) => s.id === story().meta?.id)?.folderId).toBe(folderId)
+    })
+
+    it('supprimer un dossier avec ses stories rouvre une autre story si la courante en faisait partie', () => {
+      story().init()
+      const kept = story().meta!.id
+      const folderId = story().createFolder('Jeter')!
+      story().create(folderId)
+      const inFolder = story().meta!.id
+      story().removeFolder(folderId, true)
+      expect(story().meta?.id).toBe(kept)
+      expect(story().stories.map((s) => s.id)).not.toContain(inFolder)
+      expect(story().folders).toEqual([])
+    })
+  })
 })

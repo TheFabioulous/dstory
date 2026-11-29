@@ -1,6 +1,7 @@
 import { Paper, Text, useComputedColorScheme } from '@mantine/core'
 import {
   Background,
+  BackgroundVariant,
   ConnectionMode,
   Panel,
   ReactFlow,
@@ -16,13 +17,16 @@ import { ReplayBar } from '../app/ReplayBar'
 import { useReplay } from '../app/useReplay'
 import { canConnect } from '../model/activities'
 import { GROUP_DEFAULT_SIZE } from '../model/factories'
+import { GRID_SIZE, snapPoint } from '../model/geometry'
 import { ICON_DRAG_MIME, isToolKey, parseIconDragData } from '../model/icons'
 import type { DiagramEdge, DiagramNode } from '../model/types'
 import { useDiagramStore } from '../store/diagramStore'
+import { usePreferencesStore } from '../store/preferencesStore'
 import { useStoryStore } from '../store/storyStore'
 import { ActivityEdge } from './ActivityEdge'
 import { AnnotationNode } from './AnnotationNode'
 import { AssociationEdge } from './AssociationEdge'
+import { DropPicker } from './DropPicker'
 import { ElementNode } from './ElementNode'
 import { FrameDrawer } from './FrameDrawer'
 import { GroupNode } from './GroupNode'
@@ -62,6 +66,10 @@ export function Canvas() {
     DiagramEdge
   >()
   const loadToken = useStoryStore((state) => state.loadToken)
+  const snapToGrid = usePreferencesStore((state) => state.snapToGrid)
+  const setPendingDrop = useDiagramStore((state) => state.setPendingDrop)
+  /** Position de création : accrochée à la grille quand elle est active. */
+  const snap = (point: { x: number; y: number }) => (snapToGrid ? snapPoint(point) : point)
 
   // À chaque ouverture de story, la vue est recadrée (le zoom n'est pas sauvegardé).
   // fitView est mis en file par React Flow jusqu'à ce que les nouveaux nœuds soient mesurés.
@@ -78,14 +86,19 @@ export function Canvas() {
     canConnect(getNode(source), getNode(target))
 
   // Relâcher une connexion n'importe où sur un élément (pas seulement sur une poignée) le relie, comme egon.
+  // Relâchée dans le vide depuis un élément : on propose de créer l'élément relié à cet endroit.
   const onConnectEnd: OnConnectEnd = (event, state) => {
     if (state.isValid || !('fromNode' in state) || !state.fromNode) return
     const point = 'changedTouches' in event ? event.changedTouches[0] : event
-    const target = document
-      .elementFromPoint(point.clientX, point.clientY)
-      ?.closest('.react-flow__node')
-      ?.getAttribute('data-id')
-    if (target) connect(state.fromNode.id, target)
+    const under = document.elementFromPoint(point.clientX, point.clientY)
+    const target = under?.closest('.react-flow__node')?.getAttribute('data-id')
+    if (target) {
+      connect(state.fromNode.id, target)
+      return
+    }
+    if (!under?.closest('.react-flow__pane') || state.fromNode.type !== 'element') return
+    const screen = { x: point.clientX, y: point.clientY }
+    setPendingDrop({ sourceId: state.fromNode.id, position: screenToFlowPosition(screen), screen })
   }
 
   const onNodeClick: NodeMouseHandler<DiagramNode> = (_, node) => {
@@ -129,7 +142,7 @@ export function Canvas() {
     const element = parseIconDragData(key)
     if (!editable || !(element || isToolKey(key))) return
     event.preventDefault()
-    const point = screenToFlowPosition({ x: event.clientX, y: event.clientY })
+    const point = snap(screenToFlowPosition({ x: event.clientX, y: event.clientY }))
     if (key === 'tool:group') {
       const { width, height } = GROUP_DEFAULT_SIZE
       addGroup({ x: point.x - width / 2, y: point.y - height / 2, width, height })
@@ -174,7 +187,11 @@ export function Canvas() {
         deleteKeyCode={editable ? ['Delete', 'Backspace'] : null}
         forceColorMode={colorScheme}
       >
-        <Background />
+        <Background
+          variant={BackgroundVariant.Dots}
+          gap={snapToGrid ? GRID_SIZE : 20}
+          size={snapToGrid ? 1.5 : 1}
+        />
         {replay.active && (
           <Panel position="bottom-center">
             <ReplayBar count={replay.count} />
@@ -182,6 +199,7 @@ export function Canvas() {
         )}
         {editable && <SelectionToolbar />}
         {editable && drawingFrame && <FrameDrawer />}
+        {editable && <DropPicker snap={snap} />}
         {drawingFrame && (
           <Panel position="top-center">
             <Paper shadow="sm" withBorder className="px-3 py-1">

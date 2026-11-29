@@ -66,3 +66,63 @@ export const rectBetween = (a: { x: number; y: number }, b: { x: number; y: numb
   width: Math.abs(a.x - b.x),
   height: Math.abs(a.y - b.y),
 })
+
+/** Pas de la grille magnétique (px du diagramme). */
+export const GRID_SIZE = 16
+
+/** Point accroché à la grille. */
+export const snapPoint = (point: { x: number; y: number }, grid = GRID_SIZE) => ({
+  x: Math.round(point.x / grid) * grid,
+  y: Math.round(point.y / grid) * grid,
+})
+
+export type AlignMode = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom'
+export type Delta = { dx: number; dy: number }
+
+/** Déplacements alignant les rectangles sur un bord ou un axe de leur boîte englobante. */
+export function alignRects(rects: Rect[], mode: AlignMode): Delta[] {
+  if (rects.length === 0) return []
+  const left = Math.min(...rects.map((r) => r.x))
+  const right = Math.max(...rects.map((r) => r.x + r.width))
+  const top = Math.min(...rects.map((r) => r.y))
+  const bottom = Math.max(...rects.map((r) => r.y + r.height))
+  return rects.map((r) => {
+    switch (mode) {
+      case 'left':
+        return { dx: left - r.x, dy: 0 }
+      case 'right':
+        return { dx: right - (r.x + r.width), dy: 0 }
+      case 'center':
+        return { dx: (left + right) / 2 - (r.x + r.width / 2), dy: 0 }
+      case 'top':
+        return { dx: 0, dy: top - r.y }
+      case 'bottom':
+        return { dx: 0, dy: bottom - (r.y + r.height) }
+      case 'middle':
+        return { dx: 0, dy: (top + bottom) / 2 - (r.y + r.height / 2) }
+    }
+  })
+}
+
+/**
+ * Déplacements répartissant les rectangles avec des espaces égaux entre eux, le long d'un axe ;
+ * les deux extrêmes ne bougent pas. Moins de 3 rectangles : rien ne bouge.
+ */
+export function distributeRects(rects: Rect[], axis: 'horizontal' | 'vertical'): Delta[] {
+  const none = rects.map(() => ({ dx: 0, dy: 0 }))
+  if (rects.length < 3) return none
+  const pos = (r: Rect) => (axis === 'horizontal' ? r.x : r.y)
+  const size = (r: Rect) => (axis === 'horizontal' ? r.width : r.height)
+  const order = rects.map((_, i) => i).sort((a, b) => pos(rects[a]) - pos(rects[b]))
+  const first = rects[order[0]]
+  const last = rects[order[order.length - 1]]
+  const span = pos(last) + size(last) - pos(first)
+  const gap = (span - rects.reduce((sum, r) => sum + size(r), 0)) / (rects.length - 1)
+  let cursor = pos(first)
+  for (const i of order) {
+    const shift = cursor - pos(rects[i])
+    none[i] = axis === 'horizontal' ? { dx: shift, dy: 0 } : { dx: 0, dy: shift }
+    cursor += size(rects[i]) + gap
+  }
+  return none
+}

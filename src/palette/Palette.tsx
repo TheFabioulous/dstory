@@ -1,5 +1,5 @@
-import { ActionIcon, Text, Tooltip } from '@mantine/core'
-import { Settings2, type LucideIcon } from 'lucide-react'
+import { ActionIcon, SimpleGrid, Text, Tooltip } from '@mantine/core'
+import { Plus, type LucideIcon } from 'lucide-react'
 import { useState, type DragEvent } from 'react'
 import { ICON_DRAG_MIME, ICONS, TOOLS, iconDragData } from '../model/icons'
 import type { ElementKind, IconKey } from '../model/types'
@@ -44,7 +44,8 @@ function PaletteItem({ item }: { item: PaletteEntry }) {
         aria-label={item.label}
         draggable={!replaying}
         onDragStart={onDragStart}
-        className={replaying ? 'opacity-50' : 'cursor-grab'}
+        // Remplit sa cellule de grille (carré) : espacement régulier quelle que soit la largeur.
+        className={`aspect-square h-auto w-full ${replaying ? 'opacity-50' : 'cursor-grab'}`}
       >
         <item.Icon size={22} strokeWidth={1.5} />
       </ActionIcon>
@@ -70,38 +71,50 @@ export function Palette() {
         }
       : { data: key, label, Icon },
   )
+  // `add` : libellé du « + » qui ouvre le choix des icônes de la catégorie.
   const sections = [
-    { title: 'Acteurs', items: iconEntries('actor', iconSet.actors) },
-    { title: 'Objets', items: iconEntries('workObject', iconSet.workObjects) },
-    { title: 'Contexte', items: toolEntries },
+    { title: 'Acteurs', items: iconEntries('actor', iconSet.actors), add: 'Ajouter des acteurs' },
+    {
+      title: 'Objets du travail',
+      items: iconEntries('workObject', iconSet.workObjects),
+      add: 'Ajouter des objets du travail',
+    },
+    { title: 'Contexte', items: toolEntries, add: null },
   ]
 
   return (
-    <nav aria-label="Palette" className="flex flex-col items-center gap-4 overflow-y-auto py-4">
+    <nav aria-label="Palette" className="flex flex-col gap-4 overflow-y-auto px-3 py-4">
       {sections.map((section) => (
         <section key={section.title} className="flex flex-col gap-2">
-          <Text size="xs" className="font-semibold text-gray-500 uppercase dark:text-gray-400">
-            {section.title}
-          </Text>
-          <div className="grid grid-cols-3 gap-1.5">
+          <div className="flex items-center justify-between gap-1">
+            <Text
+              size="xs"
+              className="font-semibold whitespace-nowrap text-gray-500 uppercase dark:text-gray-400"
+            >
+              {section.title}
+            </Text>
+            {section.add && (
+              <Tooltip label={section.add} position="right" withArrow>
+                <ActionIcon
+                  variant="subtle"
+                  color="gray"
+                  size="sm"
+                  aria-label={section.add}
+                  disabled={replaying}
+                  onClick={() => setConfiguring(true)}
+                >
+                  <Plus size={14} />
+                </ActionIcon>
+              </Tooltip>
+            )}
+          </div>
+          <SimpleGrid cols={3} spacing="xs" verticalSpacing="xs">
             {section.items.map((item) => (
               <PaletteItem key={item.data} item={item} />
             ))}
-          </div>
+          </SimpleGrid>
         </section>
       ))}
-      <Tooltip label="Configurer les icônes" position="right" withArrow>
-        <ActionIcon
-          variant="subtle"
-          color="gray"
-          size="lg"
-          aria-label="Configurer les icônes"
-          disabled={replaying}
-          onClick={() => setConfiguring(true)}
-        >
-          <Settings2 size={18} />
-        </ActionIcon>
-      </Tooltip>
       <IconSetModal opened={configuring} onClose={() => setConfiguring(false)} />
     </nav>
   )

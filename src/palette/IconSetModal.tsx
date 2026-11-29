@@ -1,25 +1,23 @@
-import { Badge, Button, Modal, SegmentedControl, Text, TextInput } from '@mantine/core'
+import { Badge, Button, Chip, Modal, SegmentedControl, Text, TextInput } from '@mantine/core'
 import { Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { ICONS } from '../model/icons'
 import {
   DEFAULT_ICON_SET,
   SELECTABLE_ICONS,
-  iconPlace,
+  hasIcon,
   matchesIcon,
-  placeIcon,
+  toggleIcon,
   type IconSet,
 } from '../model/iconSet'
 import { isElement, type ElementKind, type IconKey } from '../model/types'
 import { useDiagramStore } from '../store/diagramStore'
 
-type Place = ElementKind | 'none'
 type Filter = 'all' | 'set'
 
-const PLACES: { label: string; value: Place }[] = [
-  { label: 'Acteur', value: 'actor' },
-  { label: 'Objet', value: 'workObject' },
-  { label: 'Absente', value: 'none' },
+const KINDS: { kind: ElementKind; label: string }[] = [
+  { kind: 'actor', label: 'Acteur' },
+  { kind: 'workObject', label: 'Objet' },
 ]
 
 const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? 's' : ''}`
@@ -47,7 +45,9 @@ function IconSetEditor({ onClose }: { onClose: () => void }) {
     [nodes],
   )
   const shown = SELECTABLE_ICONS.filter(
-    (icon) => matchesIcon(icon, query) && (filter === 'all' || iconPlace(draft, icon)),
+    (icon) =>
+      matchesIcon(icon, query) &&
+      (filter === 'all' || KINDS.some(({ kind }) => hasIcon(draft, kind, icon))),
   )
 
   const apply = () => {
@@ -83,10 +83,10 @@ function IconSetEditor({ onClose }: { onClose: () => void }) {
           <IconRow
             key={icon}
             icon={icon}
-            place={iconPlace(draft, icon) ?? 'none'}
+            set={draft}
             used={used.has(icon)}
-            onChange={(place) =>
-              setDraft((set) => placeIcon(set, icon, place === 'none' ? null : place))
+            onToggle={(kind, enabled) =>
+              setDraft((current) => toggleIcon(current, kind, icon, enabled))
             }
           />
         ))}
@@ -113,16 +113,17 @@ function IconSetEditor({ onClose }: { onClose: () => void }) {
   )
 }
 
+/** Une icône du catalogue : proposée comme acteur, comme objet, les deux, ou pas du tout. */
 function IconRow({
   icon,
-  place,
+  set,
   used,
-  onChange,
+  onToggle,
 }: {
   icon: IconKey
-  place: Place
+  set: IconSet
   used: boolean
-  onChange: (place: Place) => void
+  onToggle: (kind: ElementKind, enabled: boolean) => void
 }) {
   const { Icon, label, egon } = ICONS[icon]
   return (
@@ -138,13 +139,18 @@ function IconRow({
           utilisée
         </Badge>
       )}
-      <SegmentedControl
-        size="xs"
-        aria-label={`Place de l’icône ${label}`}
-        value={place}
-        onChange={(value) => onChange(value as Place)}
-        data={PLACES}
-      />
+      <div role="group" aria-label={`Types de l’icône ${label}`} className="flex gap-1">
+        {KINDS.map(({ kind, label: kindLabel }) => (
+          <Chip
+            key={kind}
+            size="xs"
+            checked={hasIcon(set, kind, icon)}
+            onChange={(checked) => onToggle(kind, checked)}
+          >
+            {kindLabel}
+          </Chip>
+        ))}
+      </div>
     </div>
   )
 }

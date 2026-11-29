@@ -17,7 +17,7 @@ function Shell() {
   const [storiesOpened, stories] = useDisclosure(false)
 
   return (
-    <AppShell header={{ height: 56 }} navbar={{ width: 156, breakpoint: 0 }}>
+    <AppShell header={{ height: 56 }} navbar={{ width: 176, breakpoint: 0 }}>
       <AppShell.Header>
         <Toolbar onOpenStories={stories.open} />
       </AppShell.Header>

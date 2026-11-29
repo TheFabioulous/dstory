@@ -8,6 +8,7 @@ import {
 import { useReactFlow } from '@xyflow/react'
 import {
   FolderOpen,
+  Grid3x3,
   ImageDown,
   Play,
   Maximize,
@@ -24,20 +25,30 @@ import { Logo } from './Logo'
 import { useDiagramStore } from '../store/diagramStore'
 import { useDisclosure } from '@mantine/hooks'
 import { ImageExportModal } from '../export/ImageExportModal'
+import { usePreferencesStore } from '../store/preferencesStore'
 import { useReplayStore } from '../store/replayStore'
 import { SaveIndicator } from './SaveIndicator'
+import { StoryFolder } from './StoryFolder'
 import { StoryTitle } from './StoryTitle'
 import { useReplay } from './useReplay'
 
-type ToolProps = { label: string; icon: LucideIcon; onClick: () => void; disabled?: boolean }
+type ToolProps = {
+  label: string
+  icon: LucideIcon
+  onClick: () => void
+  disabled?: boolean
+  /** Bouton bascule : état enfoncé. */
+  active?: boolean
+}
 
-function Tool({ label, icon: Icon, onClick, disabled }: ToolProps) {
+function Tool({ label, icon: Icon, onClick, disabled, active }: ToolProps) {
   return (
     <Tooltip label={label}>
       <ActionIcon
-        variant="subtle"
+        variant={active ? 'light' : 'subtle'}
         size="lg"
         aria-label={label}
+        aria-pressed={active}
         onClick={onClick}
         disabled={disabled}
       >
@@ -60,13 +71,17 @@ export function Toolbar({ onOpenStories }: { onOpenStories: () => void }) {
   const [imageOpened, imageModal] = useDisclosure(false)
   const { setColorScheme } = useMantineColorScheme()
   const colorScheme = useComputedColorScheme('light')
+  const snapToGrid = usePreferencesStore((state) => state.snapToGrid)
+  const toggleSnapToGrid = usePreferencesStore((state) => state.toggleSnapToGrid)
 
   return (
     <div className="flex h-full items-center justify-between px-4">
-      <div className="flex min-w-0 items-center gap-2">
+      {/* Conteneur : le fil d'Ariane s'adapte à la place que lui laisse la barre d'outils. */}
+      <div className="@container flex min-w-0 flex-1 items-center gap-2">
         <Tool label="Stories" icon={FolderOpen} onClick={onOpenStories} />
         <Logo />
         <Text className="text-gray-400 dark:text-gray-500">/</Text>
+        <StoryFolder onOpen={onOpenStories} />
         <StoryTitle />
         <SaveIndicator />
       </div>
@@ -97,6 +112,12 @@ export function Toolbar({ onOpenStories }: { onOpenStories: () => void }) {
           label="Tout afficher"
           icon={Maximize}
           onClick={() => fitView({ padding: '15%', maxZoom: 1.5, duration: 200 })}
+        />
+        <Tool
+          label={snapToGrid ? 'Grille magnétique : activée' : 'Grille magnétique'}
+          icon={Grid3x3}
+          active={snapToGrid}
+          onClick={toggleSnapToGrid}
         />
         <div className="mx-2 h-6 w-px bg-gray-300 dark:bg-gray-600" />
         <Tool

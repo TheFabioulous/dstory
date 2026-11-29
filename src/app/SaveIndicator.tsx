@@ -2,6 +2,7 @@ import { Loader, Text, Tooltip } from '@mantine/core'
 import { Check, TriangleAlert } from 'lucide-react'
 import { useStoryStore } from '../store/storyStore'
 
+/** État de l'enregistrement ; sur un écran étroit, seule l'icône reste visible. */
 export function SaveIndicator() {
   const status = useStoryStore((state) => state.status)
   const error = useStoryStore((state) => state.error)
@@ -10,7 +11,9 @@ export function SaveIndicator() {
     return (
       <div className="flex items-center gap-1 text-gray-500 dark:text-gray-400" role="status">
         <Loader size={12} color="gray" />
-        <Text size="xs">Enregistrement…</Text>
+        <Text size="xs" className="max-lg:sr-only">
+          Enregistrement…
+        </Text>
       </div>
     )
   }
@@ -20,7 +23,9 @@ export function SaveIndicator() {
       <Tooltip label={error} multiline className="max-w-72">
         <div className="flex items-center gap-1 text-red-600 dark:text-red-400" role="status">
           <TriangleAlert size={14} />
-          <Text size="xs">Échec de l’enregistrement</Text>
+          <Text size="xs" className="max-lg:sr-only">
+            Échec de l’enregistrement
+          </Text>
         </div>
       </Tooltip>
     )
@@ -29,7 +34,9 @@ export function SaveIndicator() {
   return (
     <div className="flex items-center gap-1 text-gray-500 dark:text-gray-400" role="status">
       <Check size={14} />
-      <Text size="xs">Enregistré</Text>
+      <Text size="xs" className="max-lg:sr-only">
+        Enregistré
+      </Text>
     </div>
   )
 }

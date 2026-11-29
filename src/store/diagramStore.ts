@@ -1,6 +1,6 @@
 import type { OnEdgesChange, OnNodesChange, XYPosition } from '@xyflow/react'
 import { create } from 'zustand'
-import { linkKind, numberFor } from '../model/activities'
+import { linkKind, nextNumber, numberFor } from '../model/activities'
 import {
   createActivityEdge,
   createAnnotationNode,
@@ -9,9 +9,16 @@ import {
   createGroupNode,
   type Rect,
 } from '../model/factories'
-import { frameAround, groupMembers, nodeRect } from '../model/geometry'
+import { frameAround, groupMembers, nodeRect, snapPoint } from '../model/geometry'
 import { ICONS } from '../model/icons'
-import { DEFAULT_ICON_SET, sameIconSet, type IconSet } from '../model/iconSet'
+import { DEFAULT_ICON_SET, sameIconSet, withUsedIcons, type IconSet } from '../model/iconSet'
+import type { DstoryDocument } from '../persistence/document'
+import {
+  instantiateFragment,
+  parseFragment,
+  toFragment,
+  type Fragment,
+} from '../persistence/fragment'
 import {
   isActivity,
   isAnnotation,
@@ -25,8 +32,21 @@ import {
   type IconKey,
 } from '../model/types'
 import { emptyHistory, record, redo, undo, type History } from './history'
+import { usePreferencesStore } from './preferencesStore'
 
 export type Snapshot = { nodes: DiagramNode[]; edges: DiagramEdge[] }
+
+/** Décalage d'un collage (et d'une duplication) par rapport à l'original, en px. */
+export const PASTE_OFFSET = 32
+
+/** Flèche lâchée dans le vide : on propose de créer l'élément relié à cet endroit. */
+export type PendingDrop = {
+  sourceId: string
+  /** Position dans le diagramme (centre du futur élément). */
+  position: XYPosition
+  /** Point de lâcher à l'écran (ancre du sélecteur). */
+  screen: XYPosition
+}
 
 type DiagramState = {
   nodes: DiagramNode[]
@@ -44,6 +64,9 @@ type DiagramState = {
   connectingFrom: string | null
   /** Mode « tracer un cadre » (outil Cadre de groupe de la palette). */
   drawingFrame: boolean
+  pendingDrop: PendingDrop | null
+  /** Collages successifs du même fragment : chacun est décalé un peu plus. */
+  lastPaste: { key: string; count: number } | null
 
   onNodesChange: OnNodesChange<DiagramNode>
   onEdgesChange: OnEdgesChange<DiagramEdge>
@@ -73,6 +96,24 @@ type DiagramState = {
   startDrawingFrame: () => void
   cancelDrawingFrame: () => void
   setEditingEdge: (id: string | null) => void
+  /** Fragment de la sélection (cadres avec leur contenu), ou `null` sans sélection. */
+  copySelection: () => Fragment | null
+  /** Colle un fragment validé, décalé et sélectionné ; une seule entrée d'historique. */
+  pasteFragment: (doc: DstoryDocument) => void
+  /** Duplique la sélection sur place (décalée), sans passer par le presse-papiers. */
+  duplicateSelection: () => void
+  /** Supprime les nœuds et liens sélectionnés (et les liens des nœuds supprimés). */
+  deleteSelection: () => void
+  setPendingDrop: (drop: PendingDrop | null) => void
+  /** Crée un élément et l'activité qui y mène depuis `sourceId`, en un seul commit. */
+  addConnectedElement: (
+    sourceId: string,
+    kind: ElementKind,
+    icon: IconKey,
+    position: XYPosition,
+  ) => string | null
+  /** Déplace des nœuds (alignement, répartition) ; une seule entrée d'historique. */
+  moveNodes: (deltas: Map<string, { dx: number; dy: number }>) => void
   /** Début d'un drag ou d'un redimensionnement ; `dragged` : nœuds saisis (les groupes emmènent leurs membres). */
   beginDrag: (dragged?: DiagramNode[]) => void
   endDrag: () => void
@@ -118,6 +159,8 @@ const initialState = () => ({
   editingEdgeId: null,
   connectingFrom: null,
   drawingFrame: false,
+  pendingDrop: null as PendingDrop | null,
+  lastPaste: null as { key: string; count: number } | null,
 })
 
 export const useDiagramStore = create<DiagramState>()((set, get) => {
@@ -125,6 +168,24 @@ export const useDiagramStore = create<DiagramState>()((set, get) => {
   const commit = (patch: Partial<DiagramState>) => {
     const { nodes, edges, history } = get()
     set({ ...patch, history: record(history, snapshot({ nodes, edges })) })
+  }
+
+  /** Colle les nœuds d'un fragment, décalés et seuls sélectionnés ; complète le jeu d'icônes. */
+  const paste = (doc: DstoryDocument, offset: number) => {
+    const { nodes, edges, iconSet } = get()
+    const pasted = instantiateFragment(doc, { x: offset, y: offset }, nextNumber(edges))
+    if (pasted.nodes.length === 0) return
+    commit({
+      nodes: [...nodes.map((node) => ({ ...node, selected: false })), ...pasted.nodes],
+      edges: [...edges.map((edge) => ({ ...edge, selected: false })), ...pasted.edges],
+      iconSet: withUsedIcons(
+        iconSet,
+        pasted.nodes
+          .filter(isElement)
+          .map((node) => ({ kind: node.data.kind, icon: node.data.icon })),
+      ),
+      editingEdgeId: null,
+    })
   }
 
   const restore = (result: { present: Snapshot; history: History<Snapshot> } | null) => {
@@ -144,6 +205,23 @@ export const useDiagramStore = create<DiagramState>()((set, get) => {
     onNodesChange: (changes) => {
       const { nodes, dragGroups } = get()
       let next = changes.applyTo(nodes)
+      if (usePreferencesStore.getState().snapToGrid) {
+        // Grille magnétique : la position (centre d'un élément, coin d'un cadre ou d'une annotation)
+        // est accrochée pendant le glisser. React Flow accrocherait le coin de tous les nœuds, ce qui
+        // désaligne les centres d'éléments de largeurs différentes.
+        const dragged = new Set(
+          changes
+            .getByType('position')
+            // Pendant le glisser et au relâcher (`dragging: false`, position brute).
+            .filter((change) => change.dragging !== undefined && change.position)
+            .map((change) => change.id),
+        )
+        if (dragged.size) {
+          next = next.map((node) =>
+            dragged.has(node.id) ? { ...node, position: snapPoint(node.position) } : node,
+          )
+        }
+      }
       if (dragGroups) {
         // Un groupe déplacé emmène ses membres (sauf ceux déjà déplacés par la sélection).
         const moved = new Set(changes.getByType('position').map((change) => change.id))
@@ -298,6 +376,78 @@ export const useDiagramStore = create<DiagramState>()((set, get) => {
         nodes: get().nodes.map((node) => (node.selected ? { ...node, selected: false } : node)),
         edges: get().edges.map((edge) => (edge.selected ? { ...edge, selected: false } : edge)),
       }),
+
+    copySelection: () => {
+      const fragment = toFragment(get().nodes, get().edges)
+      if (fragment) set({ lastPaste: { key: JSON.stringify(fragment), count: 0 } })
+      return fragment
+    },
+
+    pasteFragment: (doc) => {
+      const key = JSON.stringify(doc)
+      const { lastPaste } = get()
+      const count = lastPaste?.key === key ? lastPaste.count + 1 : 1
+      paste(doc, count * PASTE_OFFSET)
+      set({ lastPaste: { key, count } })
+    },
+
+    duplicateSelection: () => {
+      const fragment = toFragment(get().nodes, get().edges)
+      if (!fragment) return
+      const doc = parseFragment(fragment)
+      if (doc) paste(doc, PASTE_OFFSET)
+    },
+
+    deleteSelection: () => {
+      const { nodes, edges } = get()
+      const removed = new Set(nodes.filter((node) => node.selected).map((node) => node.id))
+      const keptEdges = edges.filter(
+        (edge) => !edge.selected && !removed.has(edge.source) && !removed.has(edge.target),
+      )
+      if (removed.size === 0 && keptEdges.length === edges.length) return
+      commit({
+        nodes: nodes.filter((node) => !removed.has(node.id)),
+        edges: keptEdges,
+        editingEdgeId: null,
+      })
+    },
+
+    setPendingDrop: (pendingDrop) => set({ pendingDrop }),
+
+    addConnectedElement: (sourceId, kind, icon, position) => {
+      const { nodes, edges } = get()
+      const source = nodes.find((node) => node.id === sourceId)
+      if (!isElement(source) || source.data.kind === kind) return null
+      const id = crypto.randomUUID()
+      const edgeId = crypto.randomUUID()
+      const node = createElementNode(id, position, { kind, icon, label: ICONS[icon].label })
+      const edge = createActivityEdge(edgeId, sourceId, id, {
+        label: '',
+        number: numberFor(source, edges),
+      })
+      commit({
+        nodes: [...nodes, node],
+        edges: [...edges, edge],
+        editingEdgeId: edgeId,
+        pendingDrop: null,
+      })
+      return id
+    },
+
+    moveNodes: (deltas) => {
+      const moves = [...deltas.values()]
+      if (moves.every(({ dx, dy }) => dx === 0 && dy === 0)) return
+      commit({
+        nodes: get().nodes.map((node) => {
+          const delta = deltas.get(node.id)
+          if (!delta) return node
+          return {
+            ...node,
+            position: { x: node.position.x + delta.dx, y: node.position.y + delta.dy },
+          }
+        }),
+      })
+    },
 
     startConnecting: (id) => set({ connectingFrom: id, drawingFrame: false }),
     cancelConnecting: () => set({ connectingFrom: null }),

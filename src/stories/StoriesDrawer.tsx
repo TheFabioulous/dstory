@@ -10,22 +10,51 @@ import {
   Text,
   TextInput,
 } from '@mantine/core'
-import { Copy, Download, EllipsisVertical, Pencil, Plus, Trash2, Upload } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import {
+  ArrowLeft,
+  Copy,
+  Download,
+  EllipsisVertical,
+  Folder as FolderIcon,
+  FolderInput,
+  FolderMinus,
+  FolderPlus,
+  Pencil,
+  Plus,
+  Trash2,
+  Upload,
+} from 'lucide-react'
+import { useEffect, useRef, useState, type DragEvent } from 'react'
+import type { Folder } from '../persistence/storyRepository'
 import { useStoryStore, type ImportResult, type StoryEntry } from '../store/storyStore'
 import { relativeTime } from './relativeTime'
 
 type Props = { opened: boolean; onClose: () => void }
 
-function RenameInput({ story, onDone }: { story: StoryEntry; onDone: () => void }) {
-  const rename = useStoryStore((state) => state.rename)
-  const [draft, setDraft] = useState(story.title)
+/** Type glissé d'une story vers un dossier (ou vers « Toutes les stories »). */
+const STORY_DRAG_MIME = 'application/x-dstory-story'
+
+const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? 's' : ''}`
+
+/** Champ de renommage en place (story ou dossier). */
+function InlineRename({
+  label,
+  initial,
+  onCommit,
+  onDone,
+}: {
+  label: string
+  initial: string
+  onCommit: (value: string) => void
+  onDone: () => void
+}) {
+  const [draft, setDraft] = useState(initial)
   const settled = useRef(false)
 
   const finish = (commit: boolean) => {
     if (settled.current) return
     settled.current = true
-    if (commit) rename(story.id, draft)
+    if (commit) onCommit(draft)
     onDone()
   }
 
@@ -33,7 +62,7 @@ function RenameInput({ story, onDone }: { story: StoryEntry; onDone: () => void 
     <TextInput
       size="xs"
       autoFocus
-      aria-label="Nouveau titre"
+      aria-label={label}
       value={draft}
       onChange={(event) => setDraft(event.currentTarget.value)}
       onFocus={(event) => event.currentTarget.select()}
@@ -47,16 +76,108 @@ function RenameInput({ story, onDone }: { story: StoryEntry; onDone: () => void 
   )
 }
 
+/** Cible de dépôt d'une story glissée : `onDropStory` reçoit l'id de la story. */
+function useStoryDrop(onDropStory: (storyId: string) => void) {
+  const [over, setOver] = useState(false)
+  return {
+    over,
+    handlers: {
+      onDragOver: (event: DragEvent) => {
+        if (!event.dataTransfer.types.includes(STORY_DRAG_MIME)) return
+        event.preventDefault()
+        event.dataTransfer.dropEffect = 'move'
+        setOver(true)
+      },
+      onDragLeave: () => setOver(false),
+      onDrop: (event: DragEvent) => {
+        setOver(false)
+        const storyId = event.dataTransfer.getData(STORY_DRAG_MIME)
+        if (!storyId) return
+        event.preventDefault()
+        onDropStory(storyId)
+      },
+    },
+  }
+}
+
+function FolderRow({
+  folder,
+  count,
+  renaming,
+  onOpen,
+  onRename,
+  onRenameDone,
+  onDelete,
+}: {
+  folder: Folder
+  count: number
+  renaming: boolean
+  onOpen: () => void
+  onRename: () => void
+  onRenameDone: () => void
+  onDelete: () => void
+}) {
+  const renameFolder = useStoryStore((state) => state.renameFolder)
+  const moveStory = useStoryStore((state) => state.moveStory)
+  const drop = useStoryDrop((storyId) => moveStory(storyId, folder.id))
+
+  return (
+    <li
+      {...drop.handlers}
+      className={`flex items-center gap-1 rounded-md ${drop.over ? 'ring-2 ring-blue-500' : ''}`}
+    >
+      {renaming ? (
+        <InlineRename
+          label="Nom du dossier"
+          initial={folder.name}
+          onCommit={(name) => renameFolder(folder.id, name)}
+          onDone={onRenameDone}
+        />
+      ) : (
+        <NavLink
+          component="button"
+          label={folder.name}
+          description={count ? plural(count, 'story') : 'Vide'}
+          leftSection={<FolderIcon size={18} />}
+          onClick={onOpen}
+          className="flex-1 rounded-md"
+        />
+      )}
+      <Menu position="bottom-end" withinPortal returnFocus={false}>
+        <Menu.Target>
+          <ActionIcon variant="subtle" aria-label={`Actions pour le dossier ${folder.name}`}>
+            <EllipsisVertical size={16} />
+          </ActionIcon>
+        </Menu.Target>
+        <Menu.Dropdown>
+          <Menu.Item leftSection={<Pencil size={14} />} onClick={onRename}>
+            Renommer
+          </Menu.Item>
+          <Menu.Item color="red" leftSection={<Trash2 size={14} />} onClick={onDelete}>
+            Supprimer
+          </Menu.Item>
+        </Menu.Dropdown>
+      </Menu>
+    </li>
+  )
+}
+
 export function StoriesDrawer({ opened, onClose }: Props) {
   const stories = useStoryStore((state) => state.stories)
+  const folders = useStoryStore((state) => state.folders)
   const currentId = useStoryStore((state) => state.meta?.id)
   const refresh = useStoryStore((state) => state.refresh)
   const open = useStoryStore((state) => state.open)
   const create = useStoryStore((state) => state.create)
+  const rename = useStoryStore((state) => state.rename)
   const duplicate = useStoryStore((state) => state.duplicate)
   const remove = useStoryStore((state) => state.remove)
+  const createFolder = useStoryStore((state) => state.createFolder)
+  const removeFolder = useStoryStore((state) => state.removeFolder)
+  const moveStory = useStoryStore((state) => state.moveStory)
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<StoryEntry | null>(null)
+  const [deletingFolder, setDeletingFolder] = useState<Folder | null>(null)
   const exportStory = useStoryStore((state) => state.exportStory)
   const importFile = useStoryStore((state) => state.importFile)
   const importReplace = useStoryStore((state) => state.importReplace)
@@ -65,6 +186,18 @@ export function StoriesDrawer({ opened, onClose }: Props) {
   const [conflict, setConflict] = useState<Extract<ImportResult, { status: 'conflict' }> | null>(
     null,
   )
+  /** Dossier affiché dans la liste (`null` : racine, avec les dossiers et les stories sans dossier). */
+  const [folderId, setFolderId] = useState<string | null>(null)
+  // À chaque ouverture, la liste s'ouvre sur le dossier de la story courante (état ajusté pendant
+  // le rendu, sans effet ; la navigation reste ensuite libre).
+  const [wasOpened, setWasOpened] = useState(opened)
+  if (opened !== wasOpened) {
+    setWasOpened(opened)
+    if (opened) setFolderId(stories.find((story) => story.id === currentId)?.folderId ?? null)
+  }
+  const folder = folders.find((f) => f.id === folderId) ?? null
+  // Dossier réellement affiché (un dossier supprimé ramène à la racine).
+  const viewId = folder?.id ?? null
 
   // Vide le champ après chaque import : sinon re-choisir le même fichier ne déclenche rien.
   const resetFileInput = useRef<() => void>(null)
@@ -73,7 +206,7 @@ export function StoriesDrawer({ opened, onClose }: Props) {
     if (!file) return
     resetFileInput.current?.()
     setFileError(null)
-    const result = await importFile(file)
+    const result = await importFile(file, viewId)
     if (result.status === 'error') setFileError(result.error)
     else if (result.status === 'conflict') setConflict(result)
     else onClose()
@@ -81,8 +214,8 @@ export function StoriesDrawer({ opened, onClose }: Props) {
 
   const resolveConflict = (mode: 'replace' | 'copy') => {
     if (!conflict) return
-    if (mode === 'replace') importReplace(conflict.document, conflict.repairs)
-    else importAsCopy(conflict.document, conflict.repairs)
+    if (mode === 'replace') importReplace(conflict.document, conflict.repairs, undefined, viewId)
+    else importAsCopy(conflict.document, conflict.repairs, viewId)
     setConflict(null)
     onClose()
   }
@@ -100,6 +233,23 @@ export function StoriesDrawer({ opened, onClose }: Props) {
     if (open(id)) onClose()
   }
 
+  const newFolder = () => {
+    const id = createFolder('Nouveau dossier')
+    if (id) setRenamingId(id)
+  }
+
+  const moveToNewFolder = (storyId: string) => {
+    const id = createFolder('Nouveau dossier')
+    if (!id) return
+    moveStory(storyId, id)
+    setFolderId(null)
+    setRenamingId(id)
+  }
+
+  const shown = stories.filter((story) => (story.folderId ?? null) === viewId)
+  const countIn = (id: string) => stories.filter((story) => story.folderId === id).length
+  const backDrop = useStoryDrop((storyId) => moveStory(storyId, null))
+
   return (
     <>
       <Drawer opened={opened} onClose={onClose} title="Stories" size="sm">
@@ -108,11 +258,11 @@ export function StoriesDrawer({ opened, onClose }: Props) {
             leftSection={<Plus size={16} />}
             variant="light"
             onClick={() => {
-              create()
+              create(viewId)
               onClose()
             }}
           >
-            Nouvelle story
+            {folder ? `Nouvelle story dans « ${folder.name} »` : 'Nouvelle story'}
           </Button>
           <FileButton
             onChange={onImport}
@@ -125,6 +275,11 @@ export function StoriesDrawer({ opened, onClose }: Props) {
               </Button>
             )}
           </FileButton>
+          {!folder && (
+            <Button variant="default" leftSection={<FolderPlus size={16} />} onClick={newFolder}>
+              Nouveau dossier
+            </Button>
+          )}
           {fileError && (
             <Alert
               color="red"
@@ -136,11 +291,65 @@ export function StoriesDrawer({ opened, onClose }: Props) {
               {fileError}
             </Alert>
           )}
+
+          {folder && (
+            <div
+              {...backDrop.handlers}
+              className={`flex items-center gap-2 rounded-md ${backDrop.over ? 'ring-2 ring-blue-500' : ''}`}
+            >
+              <Button
+                variant="subtle"
+                size="compact-sm"
+                leftSection={<ArrowLeft size={14} />}
+                onClick={() => setFolderId(null)}
+              >
+                Toutes les stories
+              </Button>
+              <Text size="sm" c="dimmed">
+                /
+              </Text>
+              <FolderIcon size={16} aria-hidden />
+              <Text size="sm" className="truncate font-medium">
+                {folder.name}
+              </Text>
+            </div>
+          )}
+
+          {!folder && folders.length > 0 && (
+            <ul aria-label="Dossiers" className="flex flex-col">
+              {folders.map((f) => (
+                <FolderRow
+                  key={f.id}
+                  folder={f}
+                  count={countIn(f.id)}
+                  renaming={renamingId === f.id}
+                  onOpen={() => setFolderId(f.id)}
+                  onRename={() => setRenamingId(f.id)}
+                  onRenameDone={() => setRenamingId(null)}
+                  onDelete={() => setDeletingFolder(f)}
+                />
+              ))}
+            </ul>
+          )}
+
           <ul aria-label="Stories enregistrées" className="flex flex-col">
-            {stories.map((story) => (
-              <li key={story.id} className="flex items-center gap-1">
+            {shown.map((story) => (
+              <li
+                key={story.id}
+                draggable={renamingId !== story.id}
+                onDragStart={(event) => {
+                  event.dataTransfer.setData(STORY_DRAG_MIME, story.id)
+                  event.dataTransfer.effectAllowed = 'move'
+                }}
+                className="flex items-center gap-1"
+              >
                 {renamingId === story.id ? (
-                  <RenameInput story={story} onDone={() => setRenamingId(null)} />
+                  <InlineRename
+                    label="Nouveau titre"
+                    initial={story.title}
+                    onCommit={(title) => rename(story.id, title)}
+                    onDone={() => setRenamingId(null)}
+                  />
                 ) : (
                   <NavLink
                     component="button"
@@ -188,6 +397,41 @@ export function StoriesDrawer({ opened, onClose }: Props) {
                         </Menu.Item>
                       </>
                     )}
+                    <Menu.Sub>
+                      <Menu.Sub.Target>
+                        <Menu.Sub.Item leftSection={<FolderInput size={14} />}>
+                          Déplacer vers
+                        </Menu.Sub.Item>
+                      </Menu.Sub.Target>
+                      <Menu.Sub.Dropdown>
+                        {story.folderId && (
+                          <Menu.Item
+                            leftSection={<FolderMinus size={14} />}
+                            onClick={() => moveStory(story.id, null)}
+                          >
+                            Sans dossier
+                          </Menu.Item>
+                        )}
+                        {folders
+                          .filter((f) => f.id !== story.folderId)
+                          .map((f) => (
+                            <Menu.Item
+                              key={f.id}
+                              leftSection={<FolderIcon size={14} />}
+                              onClick={() => moveStory(story.id, f.id)}
+                            >
+                              {f.name}
+                            </Menu.Item>
+                          ))}
+                        <Menu.Divider />
+                        <Menu.Item
+                          leftSection={<FolderPlus size={14} />}
+                          onClick={() => moveToNewFolder(story.id)}
+                        >
+                          Nouveau dossier…
+                        </Menu.Item>
+                      </Menu.Sub.Dropdown>
+                    </Menu.Sub>
                     <Menu.Item
                       color="red"
                       leftSection={<Trash2 size={14} />}
@@ -200,6 +444,13 @@ export function StoriesDrawer({ opened, onClose }: Props) {
               </li>
             ))}
           </ul>
+          {shown.length === 0 && (
+            <Text size="sm" c="dimmed" className="text-center">
+              {folder
+                ? 'Aucune story dans ce dossier. Glissez-en une ici, ou créez-la avec le bouton ci-dessus.'
+                : 'Aucune story hors dossier.'}
+            </Text>
+          )}
         </div>
       </Drawer>
 
@@ -226,6 +477,19 @@ export function StoriesDrawer({ opened, onClose }: Props) {
         </div>
       </Modal>
 
+      <DeleteFolderModal
+        folder={deletingFolder}
+        count={deletingFolder ? countIn(deletingFolder.id) : 0}
+        onClose={() => setDeletingFolder(null)}
+        onConfirm={(withStories) => {
+          if (deletingFolder) {
+            removeFolder(deletingFolder.id, withStories)
+            if (viewId === deletingFolder.id) setFolderId(null)
+          }
+          setDeletingFolder(null)
+        }}
+      />
+
       <Modal
         opened={conflict !== null}
         onClose={() => setConflict(null)}
@@ -249,5 +513,49 @@ export function StoriesDrawer({ opened, onClose }: Props) {
         </div>
       </Modal>
     </>
+  )
+}
+
+/** Suppression d'un dossier : ses stories sont gardées (sans dossier) ou supprimées avec lui. */
+function DeleteFolderModal({
+  folder,
+  count,
+  onClose,
+  onConfirm,
+}: {
+  folder: Folder | null
+  count: number
+  onClose: () => void
+  onConfirm: (withStories: boolean) => void
+}) {
+  return (
+    <Modal opened={folder !== null} onClose={onClose} title="Supprimer le dossier ?" centered>
+      <Text size="sm">
+        {count === 0
+          ? `Le dossier « ${folder?.name} » est vide.`
+          : count === 1
+            ? `Le dossier « ${folder?.name} » contient 1 story. Vous pouvez la garder (elle repasse sans dossier) ou la supprimer définitivement avec le dossier.`
+            : `Le dossier « ${folder?.name} » contient ${count} stories. Vous pouvez les garder (elles repassent sans dossier) ou les supprimer définitivement avec le dossier.`}
+      </Text>
+      <div className="mt-4 flex flex-wrap justify-end gap-2">
+        <Button variant="default" onClick={onClose}>
+          Annuler
+        </Button>
+        {count === 0 ? (
+          <Button color="red" onClick={() => onConfirm(false)}>
+            Supprimer
+          </Button>
+        ) : (
+          <>
+            <Button variant="light" onClick={() => onConfirm(false)}>
+              {count > 1 ? 'Garder les stories' : 'Garder la story'}
+            </Button>
+            <Button color="red" onClick={() => onConfirm(true)}>
+              Supprimer aussi {count > 1 ? `les ${count} stories` : 'la story'}
+            </Button>
+          </>
+        )}
+      </div>
+    </Modal>
   )
 }

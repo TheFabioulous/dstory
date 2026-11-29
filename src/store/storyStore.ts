@@ -9,6 +9,7 @@ import {
 import { downloadStory, readStoryFile } from '../persistence/storyFile'
 import {
   createStoryRepository,
+  type Folder,
   type Result,
   type StoryRepository,
   type StorySummary,
@@ -32,6 +33,8 @@ type StoryState = {
   /** Incrémenté à chaque ouverture : le canvas recadre la vue. */
   loadToken: number
   stories: StoryEntry[]
+  /** Dossiers de rangement, triés par nom. */
+  folders: Folder[]
   /** Contenu (hors `updatedAt`) du dernier enregistrement, pour détecter les changements. */
   lastSavedKey: string
   /** Vrai pendant le remplacement du diagramme : l'autosave doit l'ignorer. */
@@ -43,17 +46,30 @@ type StoryState = {
   init: () => void
   refresh: () => void
   open: (id: string) => boolean
-  create: () => void
+  /** Nouvelle story, rangée dans `folderId` (dossier ouvert dans la liste) s'il est donné. */
+  create: (folderId?: string | null) => void
   rename: (id: string, title: string) => void
   duplicate: (id: string) => void
   remove: (id: string) => void
   /** Télécharge la story en `.dstory.json` (la story courante est d'abord enregistrée). */
   exportStory: (id: string) => Result<void>
-  importFile: (file: File) => Promise<ImportResult>
-  /** Conflit résolu en écrasant la story locale de même id. */
-  importReplace: (document: DstoryDocument, repairs: string[], noticeTitle?: string) => void
+  /** Importe un fichier ; une nouvelle story est rangée dans `folderId` s'il est donné. */
+  importFile: (file: File, folderId?: string | null) => Promise<ImportResult>
+  /** Conflit résolu en écrasant la story locale de même id (elle garde son dossier). */
+  importReplace: (
+    document: DstoryDocument,
+    repairs: string[],
+    noticeTitle?: string,
+    folderId?: string | null,
+  ) => void
   /** Conflit résolu en gardant les deux : le fichier devient une nouvelle story. */
-  importAsCopy: (document: DstoryDocument, repairs: string[]) => void
+  importAsCopy: (document: DstoryDocument, repairs: string[], folderId?: string | null) => void
+  createFolder: (name: string) => string | null
+  renameFolder: (id: string, name: string) => void
+  /** Supprime un dossier ; ses stories sont supprimées avec lui ou sorties du dossier. */
+  removeFolder: (id: string, withStories: boolean) => void
+  /** Range une story dans un dossier, ou la sort de son dossier (`null`). */
+  moveStory: (storyId: string, folderId: string | null) => void
   isDirty: () => boolean
   markPending: () => void
   saveNow: () => void
@@ -118,6 +134,7 @@ export const useStoryStore = create<StoryState>()((set, get) => {
     error: null,
     loadToken: 0,
     stories: [],
+    folders: [],
     lastSavedKey: '',
     applying: false,
     notice: null,
@@ -136,6 +153,7 @@ export const useStoryStore = create<StoryState>()((set, get) => {
           const loaded = repository.loadStory(summary.id)
           return { ...summary, error: loaded.ok ? null : loaded.error }
         }),
+        folders: repository.listFolders(),
       }),
 
     open: (id) => {
@@ -147,10 +165,10 @@ export const useStoryStore = create<StoryState>()((set, get) => {
       return true
     },
 
-    create: () => {
+    create: (folderId) => {
       if (get().meta) get().saveNow()
       const doc = emptyDocument()
-      const saved = repository.saveStory(doc)
+      const saved = repository.saveStory(doc, folderId)
       apply(doc)
       if (!saved.ok) set({ status: 'error', error: saved.error })
     },
@@ -188,7 +206,7 @@ export const useStoryStore = create<StoryState>()((set, get) => {
       return { ok: true, value: undefined }
     },
 
-    importFile: async (file) => {
+    importFile: async (file, folderId) => {
       const parsed = await readStoryFile(file)
       if (!parsed.ok) return { status: 'error', error: parsed.error }
       const existing = repository.listStories().find((story) => story.id === parsed.document.id)
@@ -204,18 +222,19 @@ export const useStoryStore = create<StoryState>()((set, get) => {
         parsed.document,
         parsed.repairs,
         parsed.origin === 'egon' ? 'Import egon : à savoir' : undefined,
+        folderId,
       )
       return { status: 'imported' }
     },
 
-    importReplace: (document, repairs, noticeTitle) => {
+    importReplace: (document, repairs, noticeTitle, folderId) => {
       // La story courante est enregistrée avant d'être quittée… sauf si c'est elle qu'on remplace.
       if (get().meta && get().meta?.id !== document.id) get().saveNow()
-      repository.saveStory(document)
+      repository.saveStory(document, folderId)
       apply(document, repairs, noticeTitle)
     },
 
-    importAsCopy: (document, repairs) => {
+    importAsCopy: (document, repairs, folderId) => {
       const now = new Date().toISOString()
       get().importReplace(
         {
@@ -226,7 +245,33 @@ export const useStoryStore = create<StoryState>()((set, get) => {
           updatedAt: now,
         },
         repairs,
+        undefined,
+        folderId,
       )
+    },
+
+    createFolder: (name) => {
+      const created = repository.createFolder(name)
+      get().refresh()
+      return created.ok ? created.value.id : null
+    },
+
+    renameFolder: (id, name) => {
+      repository.renameFolder(id, name)
+      get().refresh()
+    },
+
+    removeFolder: (id, withStories) => {
+      const currentId = get().meta?.id
+      const deleted = repository.deleteFolder(id, withStories)
+      // La story ouverte faisait partie des stories supprimées : on en ouvre une autre.
+      if (deleted.ok && currentId && deleted.value.includes(currentId)) openMostRecent(currentId)
+      else get().refresh()
+    },
+
+    moveStory: (storyId, folderId) => {
+      repository.moveStory(storyId, folderId)
+      get().refresh()
     },
 
     isDirty: () => {
@@ -252,10 +297,12 @@ export const useStoryStore = create<StoryState>()((set, get) => {
         return
       }
       // Mise à jour ciblée de la liste (évite de revalider toutes les stories à chaque autosave).
+      const folderId = get().stories.find((story) => story.id === doc.id)?.folderId
       const entry: StoryEntry = {
         id: doc.id,
         title: doc.title,
         updatedAt: doc.updatedAt,
+        ...(folderId ? { folderId } : {}),
         error: null,
       }
       set((state) => ({

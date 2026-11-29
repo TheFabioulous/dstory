@@ -44,7 +44,7 @@ export function StoryTitle() {
     <UnstyledButton
       onClick={start}
       aria-label="Renommer la story"
-      className="group flex max-w-72 items-center gap-1.5 rounded px-1 hover:bg-gray-100 dark:hover:bg-neutral-800"
+      className="group flex max-w-72 min-w-24 items-center gap-1.5 rounded px-1 hover:bg-gray-100 dark:hover:bg-neutral-800"
     >
       <Text className="truncate font-medium">{meta.title}</Text>
       {/* Indique que le titre se renomme d'un clic. */}

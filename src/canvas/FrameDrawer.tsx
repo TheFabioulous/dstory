@@ -1,8 +1,9 @@
 import { useReactFlow } from '@xyflow/react'
 import { useState, type PointerEvent } from 'react'
 import { GROUP_DEFAULT_SIZE, GROUP_MIN_SIZE } from '../model/factories'
-import { rectBetween } from '../model/geometry'
+import { rectBetween, snapPoint } from '../model/geometry'
 import { useDiagramStore } from '../store/diagramStore'
+import { usePreferencesStore } from '../store/preferencesStore'
 
 type Point = { x: number; y: number }
 
@@ -17,6 +18,12 @@ export function FrameDrawer() {
   const { screenToFlowPosition } = useReactFlow()
   const addGroup = useDiagramStore((state) => state.addGroup)
   const cancelDrawingFrame = useDiagramStore((state) => state.cancelDrawingFrame)
+  const snapToGrid = usePreferencesStore((state) => state.snapToGrid)
+  // Coins dans le diagramme, accrochés à la grille quand elle est active.
+  const toFlow = (point: Point) => {
+    const flow = screenToFlowPosition(point)
+    return snapToGrid ? snapPoint(flow) : flow
+  }
   // Coins en coordonnées écran (client) ; `origin` : coin de la surface, pour l'aperçu.
   const [drag, setDrag] = useState<{ start: Point; end: Point; origin: Point } | null>(null)
 
@@ -39,11 +46,11 @@ export function FrameDrawer() {
     setDrag(null)
     const screen = rectBetween(drag.start, end)
     if (screen.width < CLICK_TOLERANCE && screen.height < CLICK_TOLERANCE) {
-      const center = screenToFlowPosition(end)
+      const center = toFlow(end)
       const { width, height } = GROUP_DEFAULT_SIZE
       addGroup({ x: center.x - width / 2, y: center.y - height / 2, width, height })
     } else {
-      const rect = rectBetween(screenToFlowPosition(drag.start), screenToFlowPosition(end))
+      const rect = rectBetween(toFlow(drag.start), toFlow(end))
       // Pas plus petit que ce que permet le redimensionnement (cf. GroupNode).
       addGroup({
         ...rect,

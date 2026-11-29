@@ -35,15 +35,19 @@ describe('Palette', () => {
 
   it('configure le jeu d’icônes dans une modale', async () => {
     renderApp(<Palette />)
-    fireEvent.click(screen.getByRole('button', { name: 'Configurer les icônes' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter des acteurs' }))
     const dialog = await screen.findByRole('dialog')
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Rechercher une icône' }), {
       target: { value: 'book' },
     })
-    const row = within(dialog).getByRole('radiogroup', { name: 'Place de l’icône Livre' })
+    // Une icône peut être proposée à la fois comme acteur et comme objet.
+    const row = within(dialog).getByRole('group', { name: 'Types de l’icône Livre' })
     fireEvent.click(within(row).getByLabelText('Acteur'))
+    fireEvent.click(within(row).getByLabelText('Objet'))
     fireEvent.click(within(dialog).getByRole('button', { name: 'Appliquer' }))
-    expect(useDiagramStore.getState().iconSet.actors).toEqual(['person', 'group', 'system', 'book'])
+    const { iconSet } = useDiagramStore.getState()
+    expect(iconSet.actors).toEqual(['person', 'group', 'system', 'book'])
+    expect(iconSet.workObjects.at(-1)).toBe('book')
   })
 
   it('active le tracé d’un cadre au clic sur l’outil, et le désactive au second clic', () => {

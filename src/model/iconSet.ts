@@ -30,47 +30,42 @@ export const SELECTABLE_ICONS: IconKey[] = (Object.keys(ICONS) as IconKey[]).fil
   (key) => !FALLBACKS.has(key),
 )
 
-/** Une icône n'apparaît qu'une fois (acteur ou objet), sans icône de repli. */
+/**
+ * Sans doublon dans une même liste ni icône de repli. Une icône peut figurer à la fois parmi
+ * les acteurs et parmi les objets (comme chez egon, le type ne dépend pas de l'icône).
+ */
 export function normalizeIconSet(set: IconSet): IconSet {
-  const seen = new Set<IconKey>(FALLBACKS)
-  const keep = (list: IconKey[]) =>
-    list.filter((key) => {
-      if (seen.has(key)) return false
-      seen.add(key)
-      return true
-    })
-  const actors = keep(set.actors)
-  return { actors, workObjects: keep(set.workObjects) }
+  const keep = (list: IconKey[]) => [...new Set(list)].filter((key) => !FALLBACKS.has(key))
+  return { actors: keep(set.actors), workObjects: keep(set.workObjects) }
 }
 
-/** Ajoute au jeu les icônes utilisées par la story qui n'y figurent pas encore. */
+/** Ajoute à chaque liste les icônes que la story utilise pour ce type et qui n'y sont pas. */
 export function withUsedIcons(set: IconSet, used: { kind: ElementKind; icon: IconKey }[]): IconSet {
   const next = { actors: [...set.actors], workObjects: [...set.workObjects] }
-  const present = new Set([...next.actors, ...next.workObjects])
   for (const { kind, icon } of used) {
-    if (present.has(icon) || FALLBACKS.has(icon)) continue
-    next[ICON_SET_LIST[kind]].push(icon)
-    present.add(icon)
+    const list = next[ICON_SET_LIST[kind]]
+    if (!list.includes(icon) && !FALLBACKS.has(icon)) list.push(icon)
   }
   return next
 }
 
-/** Place de l'icône dans le jeu : acteur, objet ou absente. */
-export function iconPlace(set: IconSet, icon: IconKey): ElementKind | null {
-  if (set.actors.includes(icon)) return 'actor'
-  if (set.workObjects.includes(icon)) return 'workObject'
-  return null
-}
+/** L'icône est-elle proposée pour ce type dans la palette ? */
+export const hasIcon = (set: IconSet, kind: ElementKind, icon: IconKey) =>
+  set[ICON_SET_LIST[kind]].includes(icon)
 
-/** Range l'icône en acteur, en objet ou la retire ; une icône ajoutée va en fin de liste. */
-export function placeIcon(set: IconSet, icon: IconKey, place: ElementKind | null): IconSet {
-  if (iconPlace(set, icon) === place) return set
-  const next = {
-    actors: set.actors.filter((key) => key !== icon),
-    workObjects: set.workObjects.filter((key) => key !== icon),
+/** Ajoute (en fin de liste) ou retire une icône pour un type, sans toucher à l'autre. */
+export function toggleIcon(
+  set: IconSet,
+  kind: ElementKind,
+  icon: IconKey,
+  enabled: boolean,
+): IconSet {
+  if (hasIcon(set, kind, icon) === enabled) return set
+  const list = set[ICON_SET_LIST[kind]]
+  return {
+    ...set,
+    [ICON_SET_LIST[kind]]: enabled ? [...list, icon] : list.filter((key) => key !== icon),
   }
-  if (place) next[ICON_SET_LIST[place]].push(icon)
-  return next
 }
 
 export const sameIconSet = (a: IconSet, b: IconSet) =>

@@ -1,39 +1,19 @@
 import { ActionIcon, Popover, Text, TextInput, Tooltip } from '@mantine/core'
-import {
-  Handle,
-  NodeToolbar,
-  Position,
-  useConnection,
-  useViewportStore,
-  type NodeProps,
-} from '@xyflow/react'
+import { NodeToolbar, Position, type NodeProps } from '@xyflow/react'
 import { MoveUpRight, Shapes } from 'lucide-react'
-import { useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
-import { canConnect } from '../model/activities'
+import { useRef, useState, type KeyboardEvent } from 'react'
 import { ICONS } from '../model/icons'
 import { IconPicker } from '../palette/IconPicker'
+import { NodeHandles } from './NodeHandles'
 import { FrameSelectionButton } from './SelectionToolbar'
 import type { DiagramElement } from '../model/types'
 import { useDiagramStore } from '../store/diagramStore'
 import { useReplayStore } from '../store/replayStore'
 
-const HANDLES = [Position.Top, Position.Right, Position.Bottom, Position.Left]
-
-/**
- * Poignée de 12 px, grossie au survol, avec une zone de clic invisible d'environ 28 px
- * (pseudo-élément) : plus facile à attraper qu'un point de 6 px.
- */
-const HANDLE_CLASS =
-  "size-3 scale-(--handle-scale) border-2 border-white bg-blue-500 transition-[opacity,scale] hover:scale-[calc(var(--handle-scale)*1.5)] dark:border-gray-900 before:absolute before:-inset-2 before:rounded-full before:content-['']"
-
-/** Dézoomé, la poignée garde une taille utilisable à l'écran (jusqu'à ×2,5), par paliers de ¼. */
-const handleScale = (zoom: number) => Math.round(Math.min(Math.max(1 / zoom, 1), 2.5) * 4) / 4
-
 export function ElementNode({ id, data, selected }: NodeProps<DiagramElement>) {
   const setNodeText = useDiagramStore((state) => state.setNodeText)
   const startConnecting = useDiagramStore((state) => state.startConnecting)
   const setElementIcon = useDiagramStore((state) => state.setElementIcon)
-  const scale = useViewportStore((state) => handleScale(state.transform[2]))
   const [picking, setPicking] = useState(false)
   // Plusieurs nœuds sélectionnés : c'est la barre de la sélection qui s'affiche (SelectionToolbar).
   const soleSelection = useDiagramStore(
@@ -45,20 +25,7 @@ export function ElementNode({ id, data, selected }: NodeProps<DiagramElement>) {
   const settled = useRef(false)
   const { Icon } = ICONS[data.icon]
 
-  // Source de la connexion en cours : drag depuis une poignée, ou mode « Connecter ».
-  const dragSourceId = useConnection((connection) =>
-    connection.inProgress ? connection.fromNode.id : null,
-  )
-  const connectingFrom = useDiagramStore((state) => state.connectingFrom)
-  const sourceId = dragSourceId ?? connectingFrom
-  // Cet élément ne peut pas recevoir la connexion (ex. acteur → acteur) : ses poignées sont masquées.
   const replaying = useReplayStore((state) => state.active)
-  const invalidTarget = useDiagramStore((state) => {
-    if (!sourceId || sourceId === id) return false
-    const source = state.nodes.find((node) => node.id === sourceId)
-    const self = state.nodes.find((node) => node.id === id)
-    return !canConnect(source, self)
-  })
 
   const startEditing = () => {
     settled.current = false
@@ -137,23 +104,7 @@ export function ElementNode({ id, data, selected }: NodeProps<DiagramElement>) {
           <FrameSelectionButton ids={[id]} />
         </div>
       </NodeToolbar>
-      {HANDLES.map((position) => (
-        <Handle
-          key={position}
-          id={position}
-          type="source"
-          position={position}
-          isConnectableEnd={!invalidTarget && !replaying}
-          style={{ '--handle-scale': scale } as CSSProperties}
-          className={`${HANDLE_CLASS} ${
-            invalidTarget || replaying
-              ? 'invisible'
-              : selected
-                ? 'opacity-100'
-                : 'opacity-0 group-hover:opacity-100'
-          }`}
-        />
-      ))}
+      <NodeHandles id={id} selected={selected} />
       <Icon size={40} strokeWidth={1.5} className="text-gray-800 dark:text-gray-100" />
       {editing ? (
         <TextInput
