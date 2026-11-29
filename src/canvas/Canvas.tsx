@@ -11,7 +11,9 @@ import {
   type OnConnectEnd,
   type NodeTypes,
 } from '@xyflow/react'
-import { useEffect, type DragEvent } from 'react'
+import { useEffect, useMemo, type DragEvent } from 'react'
+import { ReplayBar } from '../app/ReplayBar'
+import { useReplay } from '../app/useReplay'
 import { canConnect } from '../model/activities'
 import { ICON_DRAG_MIME, isIconKey } from '../model/icons'
 import type { DiagramEdge, DiagramNode } from '../model/types'
@@ -21,6 +23,12 @@ import { ActivityEdge } from './ActivityEdge'
 import { ElementNode } from './ElementNode'
 
 const nodeTypes: NodeTypes = { element: ElementNode }
+
+// Mise en avant de l'étape courante du replay (classes posées sur le wrapper React Flow).
+const CURRENT_NODE_CLASS = '[&_svg]:text-blue-600 dark:[&_svg]:text-blue-400'
+// `[&_path]` : Tailwind lit « _ » comme une espace, d'où la cible `path` plutôt que la classe
+// `.react-flow__edge-path` (la zone cliquable transparente est aussi un `path`, sans effet visible).
+const CURRENT_EDGE_CLASS = '[&_path]:stroke-blue-500 [&_path]:stroke-[2.5px]'
 const edgeTypes: EdgeTypes = { activity: ActivityEdge }
 
 export const MIN_ZOOM = 0.2
@@ -77,15 +85,39 @@ export function Canvas() {
     cancelConnecting()
   }
 
+  // Replay : on dérive ce qui est affiché, sans jamais modifier le diagramme lui-même.
+  const replay = useReplay()
+  const shownNodes = useMemo(() => {
+    const view = replay.view
+    if (!view) return nodes
+    return nodes.map((node) => ({
+      ...node,
+      selected: false,
+      hidden: !view.visibleNodes.has(node.id),
+      className: view.currentNodes.has(node.id) ? CURRENT_NODE_CLASS : undefined,
+    }))
+  }, [nodes, replay.view])
+  const shownEdges = useMemo(() => {
+    const view = replay.view
+    if (!view) return edges
+    return edges.map((edge) => ({
+      ...edge,
+      selected: false,
+      hidden: !view.visibleEdges.has(edge.id),
+      className: view.currentEdges.has(edge.id) ? CURRENT_EDGE_CLASS : undefined,
+    }))
+  }, [edges, replay.view])
+  const editable = !replay.active
+
   const onDragOver = (event: DragEvent) => {
-    if (!event.dataTransfer.types.includes(ICON_DRAG_MIME)) return
+    if (!editable || !event.dataTransfer.types.includes(ICON_DRAG_MIME)) return
     event.preventDefault()
     event.dataTransfer.dropEffect = 'copy'
   }
 
   const onDrop = (event: DragEvent) => {
     const icon = event.dataTransfer.getData(ICON_DRAG_MIME)
-    if (!isIconKey(icon)) return
+    if (!editable || !isIconKey(icon)) return
     event.preventDefault()
     addElement(icon, screenToFlowPosition({ x: event.clientX, y: event.clientY }))
   }
@@ -96,8 +128,11 @@ export function Canvas() {
       data-testid="canvas"
     >
       <ReactFlow
-        nodes={nodes}
-        edges={edges}
+        nodes={shownNodes}
+        edges={shownEdges}
+        nodesDraggable={editable}
+        nodesConnectable={editable}
+        elementsSelectable={editable}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         onNodesChange={onNodesChange}
@@ -109,7 +144,7 @@ export function Canvas() {
         onBeforeDelete={beforeDelete}
         onNodeClick={onNodeClick}
         onPaneClick={cancelConnecting}
-        onEdgeDoubleClick={(_, edge) => setEditingEdge(edge.id)}
+        onEdgeDoubleClick={(_, edge) => editable && setEditingEdge(edge.id)}
         onNodeDragStart={beginDrag}
         onNodeDragStop={endDrag}
         onDragOver={onDragOver}
@@ -118,10 +153,15 @@ export function Canvas() {
         minZoom={MIN_ZOOM}
         maxZoom={MAX_ZOOM}
         zoomOnDoubleClick={false}
-        deleteKeyCode={['Delete', 'Backspace']}
+        deleteKeyCode={editable ? ['Delete', 'Backspace'] : null}
         forceColorMode={colorScheme}
       >
         <Background />
+        {replay.active && (
+          <Panel position="bottom-center">
+            <ReplayBar count={replay.count} />
+          </Panel>
+        )}
         {connectingFrom && (
           <Panel position="top-center">
             <Paper shadow="sm" withBorder className="px-3 py-1">

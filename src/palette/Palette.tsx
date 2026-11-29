@@ -1,5 +1,6 @@
 import { ActionIcon, Text, Tooltip } from '@mantine/core'
 import type { DragEvent } from 'react'
+import { useReplayStore } from '../store/replayStore'
 import { ICON_DRAG_MIME, iconsOfKind, type IconDefinition } from '../model/icons'
 import type { ElementKind } from '../model/types'
 
@@ -9,6 +10,8 @@ const SECTIONS: { kind: ElementKind; title: string }[] = [
 ]
 
 function PaletteItem({ icon }: { icon: IconDefinition }) {
+  // Pendant le replay, la palette est inactive (lecture seule).
+  const replaying = useReplayStore((state) => state.active)
   const onDragStart = (event: DragEvent) => {
     event.dataTransfer.setData(ICON_DRAG_MIME, icon.key)
     event.dataTransfer.effectAllowed = 'copy'
@@ -20,9 +23,9 @@ function PaletteItem({ icon }: { icon: IconDefinition }) {
         variant="light"
         size="xl"
         aria-label={icon.label}
-        draggable
+        draggable={!replaying}
         onDragStart={onDragStart}
-        className="cursor-grab"
+        className={replaying ? 'opacity-50' : 'cursor-grab'}
       >
         <icon.Icon size={24} strokeWidth={1.5} />
       </ActionIcon>

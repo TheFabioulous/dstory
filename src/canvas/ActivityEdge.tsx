@@ -11,6 +11,7 @@ import { RotateCcw } from 'lucide-react'
 import { useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react'
 import type { ActivityData, Bend, DiagramEdge } from '../model/types'
 import { useDiagramStore } from '../store/diagramStore'
+import { useReplayStore } from '../store/replayStore'
 import {
   arcParams,
   bendFromPoint,
@@ -176,6 +177,11 @@ export function ActivityEdge({
   const setEditingEdge = useDiagramStore((state) => state.setEditingEdge)
   const resetBend = useDiagramStore((state) => state.resetBend)
   const drag = useBendDrag(id, sourceBox, targetBox)
+  // Pendant le replay : lecture seule (pas d'édition, de courbure ni de poignée).
+  const replaying = useReplayStore((state) => state.active)
+  const editHere = () => {
+    if (!replaying) setEditingEdge(id)
+  }
   // Chaîne primitive « index/count/sens » : ne re-rend que si la place dans le groupe change.
   const place = useDiagramStore((state) => {
     const { index, count, normalSign } = siblingPlace(state.edges, { id, source, target })
@@ -209,7 +215,7 @@ export function ActivityEdge({
           <div
             data-testid="activity-number"
             style={at(badge.x, badge.y)}
-            onDoubleClick={() => setEditingEdge(id)}
+            onDoubleClick={editHere}
             className={`${labelClass} rounded-full ${ring}`}
           >
             <Badge circle size="md">
@@ -217,17 +223,17 @@ export function ActivityEdge({
             </Badge>
           </div>
         )}
-        {(editing || data.label || selected) && (
+        {(editing || data.label || (selected && !replaying)) && (
           <div
             data-testid="activity-label"
             style={at(labelX, labelY)}
-            onDoubleClick={() => setEditingEdge(id)}
-            {...(editing ? {} : drag)}
+            onDoubleClick={editHere}
+            {...(editing || replaying ? {} : drag)}
             className={`${labelClass} flex items-center gap-1 ${
               editing || data.label
                 ? `rounded-md bg-white px-1 py-0.5 dark:bg-neutral-900 ${ring}`
                 : ''
-            } ${editing ? '' : 'cursor-move'}`}
+            } ${editing || replaying ? '' : 'cursor-move'}`}
           >
             {editing ? (
               <ActivityEditor id={id} data={data} />
@@ -239,7 +245,7 @@ export function ActivityEdge({
               // Poignée de courbure d'une activité sans verbe (visible quand elle est sélectionnée).
               <div aria-label="Poignée de courbure" className="size-3 rounded-full bg-blue-500" />
             )}
-            {selected && !editing && data.bend && (
+            {selected && !editing && !replaying && data.bend && (
               <Tooltip label="Courbure automatique">
                 <ActionIcon
                   size="xs"

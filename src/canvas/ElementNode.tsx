@@ -6,6 +6,7 @@ import { canConnect } from '../model/activities'
 import { ICONS } from '../model/icons'
 import type { DiagramNode } from '../model/types'
 import { useDiagramStore } from '../store/diagramStore'
+import { useReplayStore } from '../store/replayStore'
 
 const HANDLES = [Position.Top, Position.Right, Position.Bottom, Position.Left]
 
@@ -25,6 +26,7 @@ export function ElementNode({ id, data, selected }: NodeProps<DiagramNode>) {
   const connectingFrom = useDiagramStore((state) => state.connectingFrom)
   const sourceId = dragSourceId ?? connectingFrom
   // Cet élément ne peut pas recevoir la connexion (ex. acteur → acteur) : ses poignées sont masquées.
+  const replaying = useReplayStore((state) => state.active)
   const invalidTarget = useDiagramStore((state) => {
     if (!sourceId || sourceId === id) return false
     const source = state.nodes.find((node) => node.id === sourceId)
@@ -54,12 +56,12 @@ export function ElementNode({ id, data, selected }: NodeProps<DiagramNode>) {
   return (
     <div
       data-testid="element-node"
-      onDoubleClick={startEditing}
+      onDoubleClick={replaying ? undefined : startEditing}
       className={`group flex flex-col items-center gap-1 rounded-md p-2 ${
         selected ? 'ring-2 ring-blue-500' : ''
       }`}
     >
-      <NodeToolbar isVisible={selected && !editing} position={Position.Top}>
+      <NodeToolbar isVisible={selected && !editing && !replaying} position={Position.Top}>
         <Tooltip label="Connecter">
           <ActionIcon
             variant="default"
@@ -77,8 +79,8 @@ export function ElementNode({ id, data, selected }: NodeProps<DiagramNode>) {
           id={position}
           type="source"
           position={position}
-          isConnectableEnd={!invalidTarget}
-          className={invalidTarget ? 'invisible' : 'opacity-0 group-hover:opacity-100'}
+          isConnectableEnd={!invalidTarget && !replaying}
+          className={invalidTarget || replaying ? 'invisible' : 'opacity-0 group-hover:opacity-100'}
         />
       ))}
       <Icon size={40} strokeWidth={1.5} className="text-gray-800 dark:text-gray-100" />
