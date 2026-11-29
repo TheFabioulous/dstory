@@ -1,0 +1,11 @@
+# En-têtes HTTP servis par Cloudflare Pages (copié tel quel dans dist/ par Vite).
+
+# Fichiers du build : leur nom contient une empreinte, ils ne changent jamais.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=()

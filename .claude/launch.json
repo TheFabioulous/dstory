@@ -6,6 +6,12 @@
       "runtimeExecutable": "/Users/fabioulous/.nvm/versions/node/v22.23.5/bin/node",
       "runtimeArgs": ["node_modules/vite/bin/vite.js", "--port", "5173", "--strictPort"],
       "port": 5173
+    },
+    {
+      "name": "dstory-preview",
+      "runtimeExecutable": "/Users/fabioulous/.nvm/versions/node/v22.23.5/bin/node",
+      "runtimeArgs": ["node_modules/vite/bin/vite.js", "preview", "--port", "4173", "--strictPort"],
+      "port": 4173
     }
   ]
 }

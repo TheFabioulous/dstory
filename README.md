@@ -47,3 +47,37 @@ pnpm build
 ## Format de document
 
 Une story est un JSON versionné (`format: "dstory"`, `version: 1`) avec `actors`, `workObjects`, `activities` et, en option, `groups`, `annotations`, `associations` et `iconSet` (la palette de la story ; déduite pour les anciennes stories), validé par un schéma Zod au chargement ([src/persistence/document.ts](src/persistence/document.ts)). Le même format sert à l'export/import de fichiers `.dstory.json` (menu « … » d'une story → Exporter, et « Importer un fichier » dans la liste ; si la story existe déjà : remplacer ou garder les deux).
+
+## Déploiement (Cloudflare Pages)
+
+DStory est un site statique : le build Vite (`dist/`) est servi tel quel, sans serveur. Les stories restent dans le navigateur de chaque visiteur (localStorage, propre au domaine du site).
+
+1. Pousser le dépôt sur GitHub ou GitLab (privé accepté).
+2. Dans le tableau de bord Cloudflare : **Workers & Pages → Créer → Pages → Connecter à Git**, puis choisir le dépôt.
+3. Réglages du build :
+   - Branche de production : `main`
+   - Commande de build : `pnpm check` (lint, tests, puis build : rien n'est publié si un test échoue)
+   - Répertoire de sortie : `dist`
+   - Variable d'environnement : `NODE_VERSION` = `22` (pnpm est pris dans le champ `packageManager` de `package.json`)
+4. Chaque push sur `main` publie le site sur `https://<projet>.pages.dev` ; chaque autre branche obtient une URL d'aperçu.
+
+Les en-têtes HTTP (cache des fichiers du build, sécurité) sont dans [public/_headers](public/_headers).
+
+## Licence
+
+DStory est un logiciel libre, distribué sous **GNU GPL v3.0 ou toute version ultérieure** (`GPL-3.0-or-later`), comme [egon.io](https://github.com/WPS/egon.io) (GPL v3.0) dont il reprend le principe. Le texte complet est dans [LICENSE](LICENSE).
+
+```
+DStory — modélisation de Domain Storytelling
+Copyright (C) 2026 Les contributeurs de DStory
+
+This program is free software: you can redistribute it and/or modify it under the terms of
+the GNU General Public License as published by the Free Software Foundation, either version 3
+of the License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+See the GNU General Public License for more details.
+```
+
+DStory ne reprend pas de code d'egon.io : seuls son format de fichier (pour l'import) et les noms de ses icônes sont utilisés. Les dépendances sont sous licences permissives compatibles (MIT, ISC, BSD) ; les icônes sont celles de [Lucide](https://lucide.dev) (ISC).
