@@ -1,0 +1,38 @@
+# dstory
+
+Fork React d'[egon.io](https://egon.io) (Domain Storytelling Modeler).
+
+## Stack
+
+React 19 · Vite · TypeScript · [React Flow](https://reactflow.dev) (`@xyflow/react` v13) · Zustand · Mantine · Tailwind v4 · Lucide · Vitest
+
+**Règle UI :** composants Mantine, styles via classes Tailwind, aucune règle CSS custom (`src/index.css` ne contient que des imports).
+
+## Démarrer
+
+Node 22 requis (`nvm use`).
+
+```bash
+pnpm install
+pnpm dev        # http://localhost:5173
+pnpm test
+pnpm lint
+pnpm build
+```
+
+## Fonctionnalités
+
+- Glisser acteurs et objets depuis la palette
+- Déplacer, sélectionner, supprimer (Suppr / Backspace)
+- Renommer au double-clic
+- Zoom molette, pan, « tout afficher »
+- Annuler / rétablir (⌘Z / ⌘⇧Z)
+- Thème clair / sombre
+- Activités (flèches courbes) : tirer depuis une poignée au survol, ou bouton « Connecter » de l'élément sélectionné puis clic sur la cible (Échap annule)
+- Numérotation automatique des activités partant d'un acteur, éditable (numéros partagés possibles) ; verbe saisi à la création, double-clic pour modifier
+- Stories enregistrées dans le navigateur (localStorage) : autosave + ⌘S, titre éditable dans le header, liste (ouvrir, renommer, dupliquer, supprimer) via le bouton dossier
+- Règles : une activité relie toujours un acteur et un objet (pas d'acteur → acteur ni d'objet → objet) ; supprimer un élément retire ses activités (un seul ⌘Z restaure tout)
+
+## Format de document
+
+Une story est un JSON versionné (`format: "dstory"`, `version: 1`) avec `actors`, `workObjects` et `activities`, validé par un schéma Zod au chargement ([src/persistence/document.ts](src/persistence/document.ts)). Le même format servira à l'export/import de fichiers.

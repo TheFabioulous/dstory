@@ -1,0 +1,17 @@
+import { MantineProvider } from '@mantine/core'
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import './index.css'
+import App from './App.tsx'
+import { useStoryStore } from './store/storyStore'
+
+// Ouvre la dernière story (ou en crée une) avant le premier rendu.
+useStoryStore.getState().init()
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <MantineProvider defaultColorScheme="auto">
+      <App />
+    </MantineProvider>
+  </StrictMode>,
+)

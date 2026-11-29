@@ -1,0 +1,104 @@
+import { ActionIcon, Text, TextInput, Tooltip } from '@mantine/core'
+import { Handle, NodeToolbar, Position, useConnection, type NodeProps } from '@xyflow/react'
+import { MoveUpRight } from 'lucide-react'
+import { useRef, useState, type KeyboardEvent } from 'react'
+import { canConnect } from '../model/activities'
+import { ICONS } from '../model/icons'
+import type { DiagramNode } from '../model/types'
+import { useDiagramStore } from '../store/diagramStore'
+
+const HANDLES = [Position.Top, Position.Right, Position.Bottom, Position.Left]
+
+export function ElementNode({ id, data, selected }: NodeProps<DiagramNode>) {
+  const renameElement = useDiagramStore((state) => state.renameElement)
+  const startConnecting = useDiagramStore((state) => state.startConnecting)
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(data.label)
+  // Évite un double traitement quand Entrée/Échap est suivi du blur provoqué par le démontage.
+  const settled = useRef(false)
+  const { Icon } = ICONS[data.icon]
+
+  // Source de la connexion en cours : drag depuis une poignée, ou mode « Connecter ».
+  const dragSourceId = useConnection((connection) =>
+    connection.inProgress ? connection.fromNode.id : null,
+  )
+  const connectingFrom = useDiagramStore((state) => state.connectingFrom)
+  const sourceId = dragSourceId ?? connectingFrom
+  // Cet élément ne peut pas recevoir la connexion (ex. acteur → acteur) : ses poignées sont masquées.
+  const invalidTarget = useDiagramStore((state) => {
+    if (!sourceId || sourceId === id) return false
+    const source = state.nodes.find((node) => node.id === sourceId)
+    const self = state.nodes.find((node) => node.id === id)
+    return !canConnect(source, self)
+  })
+
+  const startEditing = () => {
+    settled.current = false
+    setDraft(data.label)
+    setEditing(true)
+  }
+
+  const finish = (commit: boolean) => {
+    if (settled.current) return
+    settled.current = true
+    const label = draft.trim()
+    if (commit && label) renameElement(id, label)
+    setEditing(false)
+  }
+
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Enter') finish(true)
+    if (event.key === 'Escape') finish(false)
+  }
+
+  return (
+    <div
+      data-testid="element-node"
+      onDoubleClick={startEditing}
+      className={`group flex flex-col items-center gap-1 rounded-md p-2 ${
+        selected ? 'ring-2 ring-blue-500' : ''
+      }`}
+    >
+      <NodeToolbar isVisible={selected && !editing} position={Position.Top}>
+        <Tooltip label="Connecter">
+          <ActionIcon
+            variant="default"
+            size="md"
+            aria-label="Connecter"
+            onClick={() => startConnecting(id)}
+          >
+            <MoveUpRight size={16} />
+          </ActionIcon>
+        </Tooltip>
+      </NodeToolbar>
+      {HANDLES.map((position) => (
+        <Handle
+          key={position}
+          id={position}
+          type="source"
+          position={position}
+          isConnectableEnd={!invalidTarget}
+          className={invalidTarget ? 'invisible' : 'opacity-0 group-hover:opacity-100'}
+        />
+      ))}
+      <Icon size={40} strokeWidth={1.5} className="text-gray-800 dark:text-gray-100" />
+      {editing ? (
+        <TextInput
+          size="xs"
+          autoFocus
+          aria-label="Libellé"
+          value={draft}
+          onChange={(event) => setDraft(event.currentTarget.value)}
+          onKeyDown={onKeyDown}
+          onBlur={() => finish(true)}
+          onFocus={(event) => event.currentTarget.select()}
+          className="nodrag w-32"
+        />
+      ) : (
+        <Text size="sm" className="max-w-32 text-center break-words select-none">
+          {data.label}
+        </Text>
+      )}
+    </div>
+  )
+}

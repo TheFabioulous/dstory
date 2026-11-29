@@ -1,0 +1,42 @@
+import { AppShell } from '@mantine/core'
+import { useDisclosure } from '@mantine/hooks'
+import { ReactFlowProvider } from '@xyflow/react'
+import { Toolbar } from './app/Toolbar'
+import { StoryNotice } from './app/StoryNotice'
+import { useAutosave } from './app/useAutosave'
+import { useDocumentTitle } from './app/useDocumentTitle'
+import { useShortcuts } from './app/useShortcuts'
+import { Canvas } from './canvas/Canvas'
+import { Palette } from './palette/Palette'
+import { StoriesDrawer } from './stories/StoriesDrawer'
+
+function Shell() {
+  useShortcuts()
+  useAutosave()
+  useDocumentTitle()
+  const [storiesOpened, stories] = useDisclosure(false)
+
+  return (
+    <AppShell header={{ height: 56 }} navbar={{ width: 88, breakpoint: 0 }}>
+      <AppShell.Header>
+        <Toolbar onOpenStories={stories.open} />
+      </AppShell.Header>
+      <AppShell.Navbar>
+        <Palette />
+      </AppShell.Navbar>
+      <AppShell.Main className="h-dvh">
+        <Canvas />
+      </AppShell.Main>
+      <StoriesDrawer opened={storiesOpened} onClose={stories.close} />
+      <StoryNotice />
+    </AppShell>
+  )
+}
+
+export default function App() {
+  return (
+    <ReactFlowProvider>
+      <Shell />
+    </ReactFlowProvider>
+  )
+}
