@@ -1,11 +1,13 @@
 import type { Edge, Node } from '@xyflow/react'
+import type { IconKey } from './icons'
+
+export type { IconKey }
 
 export type ElementKind = 'actor' | 'workObject'
 
-export type IconKey =
-  'person' | 'group' | 'system' | 'document' | 'mail' | 'conversation' | 'calendar' | 'database'
-
 export type ElementData = {
+  /** Acteur ou objet : indépendant de l'icône (chez egon, toute icône peut servir aux deux). */
+  kind: ElementKind
   icon: IconKey
   label: string
 }

@@ -6,6 +6,7 @@ import {
   createElementNode,
   createGroupNode,
 } from '../model/factories'
+import { isElement } from '../model/types'
 import { fromDocument, parseDocument, toDocument, type DstoryDocument } from './document'
 
 const meta = {
@@ -17,10 +18,14 @@ const meta = {
 
 const nodes = [
   {
-    ...createElementNode('a', { x: 0, y: 0 }, { icon: 'person' as const, label: 'Client' }),
+    ...createElementNode('a', { x: 0, y: 0 }, { kind: 'actor', icon: 'person', label: 'Client' }),
     selected: true,
   },
-  createElementNode('d', { x: 200, y: 10 }, { icon: 'document' as const, label: 'Commande' }),
+  createElementNode(
+    'd',
+    { x: 200, y: 10 },
+    { kind: 'workObject', icon: 'document', label: 'Commande' },
+  ),
 ]
 const edges = [createActivityEdge('e', 'a', 'd', { label: 'envoie', number: 1 })]
 
@@ -56,6 +61,19 @@ describe('document', () => {
     expect(toDocument(meta, back.nodes, back.edges)).toEqual(valid())
   })
 
+  it('tire le type d’un élément de sa liste, pas de son icône (comme egon)', () => {
+    const doc = valid()
+    doc.workObjects.push({ id: 'p', icon: 'person', label: 'Badge', x: 0, y: 0 })
+    doc.actors.push({ id: 'b', icon: 'book', label: 'Bibliothécaire', x: 0, y: 0 })
+    const parsed = parseDocument(JSON.parse(JSON.stringify(doc)))
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) return
+    const { nodes, edges } = fromDocument(parsed.document)
+    const kinds = Object.fromEntries(nodes.map((n) => [n.id, isElement(n) && n.data.kind]))
+    expect(kinds).toMatchObject({ p: 'workObject', b: 'actor' })
+    expect(toDocument(meta, nodes, edges)).toEqual(doc)
+  })
+
   it('refuse ce qui n’est pas un document dstory', () => {
     expect(parseDocument(null)).toEqual({ ok: false, error: 'Ce n’est pas un document dstory.' })
     expect(parseDocument({ format: 'egon' }).ok).toBe(false)
@@ -70,11 +88,6 @@ describe('document', () => {
 
   it.each([
     ['icône inconnue', (doc: any) => (doc.actors[0].icon = 'dragon'), 'actors.0.icon'],
-    [
-      'acteur rangé dans les objets',
-      (doc: any) => doc.workObjects.push({ ...doc.actors[0], id: 'x' }),
-      "n'est pas un objet",
-    ],
     ['activité orpheline', (doc: any) => (doc.activities[0].to = 'nope'), 'élément inexistant'],
     [
       'objet → objet',

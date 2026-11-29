@@ -6,11 +6,12 @@ import {
   createElementNode,
   createGroupNode,
 } from './factories'
+import { defaultKindOf } from './icons'
 import { replaySteps, replayView } from './replay'
 import type { IconKey } from './types'
 
 const node = (id: string, icon: IconKey, x = 0, y = 0) =>
-  createElementNode(id, { x, y }, { icon, label: id })
+  createElementNode(id, { x, y }, { kind: defaultKindOf(icon), icon, label: id })
 const edge = (id: string, from: string, to: string, number: number | null) =>
   createActivityEdge(id, from, to, { label: id, number })
 

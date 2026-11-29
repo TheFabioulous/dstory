@@ -1,4 +1,3 @@
-import { ICONS } from './icons'
 import {
   isActivity,
   isAnnotation,
@@ -9,7 +8,7 @@ import {
   type DiagramNode,
 } from './types'
 
-export const kindOf = (node: DiagramElement) => ICONS[node.data.icon].kind
+export const kindOf = (node: DiagramElement) => node.data.kind
 
 export type LinkKind = 'activity' | 'association'
 

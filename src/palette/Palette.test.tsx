@@ -7,7 +7,7 @@ import { Palette } from './Palette'
 describe('Palette', () => {
   it('affiche toutes les icônes', () => {
     renderApp(<Palette />)
-    for (const icon of Object.values(ICONS)) {
+    for (const icon of Object.values(ICONS).filter((icon) => !icon.hidden)) {
       expect(screen.getByRole('button', { name: icon.label })).toBeInTheDocument()
     }
   })

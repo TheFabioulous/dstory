@@ -4,7 +4,7 @@ import { groupMembers, nodeRect } from './geometry'
 
 // Éléments mesurés 40×60, centrés sur leur position (nodeOrigin 0,5).
 const element = (id: string, x: number, y: number) => ({
-  ...createElementNode(id, { x, y }, { icon: 'person' as const, label: id }),
+  ...createElementNode(id, { x, y }, { kind: 'actor', icon: 'person', label: id }),
   measured: { width: 40, height: 60 },
 })
 const frame = createGroupNode('g', { x: 0, y: 0, width: 300, height: 200 }, 'Groupe')

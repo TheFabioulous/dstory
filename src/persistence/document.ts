@@ -89,19 +89,6 @@ export const documentSchema = z
     associations: z.array(associationSchema).default([]),
   })
   .superRefine((doc, ctx) => {
-    const checkKind = (list: 'actors' | 'workObjects', kind: ElementKind) =>
-      doc[list].forEach((element, i) => {
-        if (ICONS[element.icon].kind !== kind) {
-          ctx.addIssue({
-            code: 'custom',
-            path: [list, i, 'icon'],
-            message: `l'icône « ${element.icon} » n'est pas un ${kind === 'actor' ? 'acteur' : 'objet'}`,
-          })
-        }
-      })
-    checkKind('actors', 'actor')
-    checkKind('workObjects', 'workObject')
-
     const ids = new Set<string>()
     const all = [
       ...doc.actors,
@@ -151,7 +138,8 @@ type ElementEntry = z.infer<typeof elementSchema>
 
 /** `repairs` : corrections appliquées automatiquement au chargement (messages pour l'utilisateur). */
 export type ParseResult =
-  { ok: true; document: DstoryDocument; repairs: string[] } | { ok: false; error: string }
+  | { ok: true; document: DstoryDocument; repairs: string[]; origin?: 'egon' }
+  | { ok: false; error: string }
 
 /**
  * Migrations des anciennes versions : `migrations[n]` transforme un document v`n` en v`n + 1`.
@@ -215,15 +203,19 @@ export function parseDocument(raw: unknown): ParseResult {
   return { ok: false, error: `Document invalide${where} : ${issue.message}` }
 }
 
-const toNode = (element: ElementEntry): DiagramElement =>
-  createElementNode(
-    element.id,
-    { x: element.x, y: element.y },
-    {
-      icon: element.icon,
-      label: element.label,
-    },
-  )
+// Le type vient de la liste (actors / workObjects), pas de l'icône.
+const toNode =
+  (kind: ElementKind) =>
+  (element: ElementEntry): DiagramElement =>
+    createElementNode(
+      element.id,
+      { x: element.x, y: element.y },
+      {
+        kind,
+        icon: element.icon,
+        label: element.label,
+      },
+    )
 
 const toElement = (node: DiagramElement): ElementEntry => ({
   id: node.id,
@@ -236,7 +228,7 @@ const toElement = (node: DiagramElement): ElementEntry => ({
 const isKind =
   (kind: ElementKind) =>
   (node: DiagramNode): node is DiagramElement =>
-    isElement(node) && ICONS[node.data.icon].kind === kind
+    isElement(node) && node.data.kind === kind
 
 /** Nœuds d'un document (éléments, groupes, annotations), sans validation. */
 function fromDocumentNodes(
@@ -245,7 +237,8 @@ function fromDocumentNodes(
   return [
     // Les groupes d'abord : ils restent derrière (zIndex -1 de toute façon).
     ...doc.groups.map((g) => createGroupNode(g.id, g, g.label)),
-    ...[...doc.actors, ...doc.workObjects].map(toNode),
+    ...doc.actors.map(toNode('actor')),
+    ...doc.workObjects.map(toNode('workObject')),
     ...doc.annotations.map((a) => createAnnotationNode(a.id, { x: a.x, y: a.y }, a.text)),
   ]
 }

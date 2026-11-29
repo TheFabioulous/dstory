@@ -10,7 +10,7 @@ import {
   type Rect,
 } from '../model/factories'
 import { groupMembers } from '../model/geometry'
-import { ICONS } from '../model/icons'
+import { ICONS, defaultKindOf } from '../model/icons'
 import {
   isActivity,
   isAnnotation,
@@ -153,7 +153,11 @@ export const useDiagramStore = create<DiagramState>()((set, get) => {
 
     addElement: (icon, position) => {
       const id = crypto.randomUUID()
-      const node = createElementNode(id, position, { icon, label: ICONS[icon].label })
+      const node = createElementNode(id, position, {
+        kind: defaultKindOf(icon),
+        icon,
+        label: ICONS[icon].label,
+      })
       commit({ nodes: [...get().nodes, node] })
       return id
     },

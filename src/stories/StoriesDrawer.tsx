@@ -114,10 +114,14 @@ export function StoriesDrawer({ opened, onClose }: Props) {
           >
             Nouvelle story
           </Button>
-          <FileButton onChange={onImport} accept=".json,application/json" resetRef={resetFileInput}>
+          <FileButton
+            onChange={onImport}
+            accept=".json,.egn,.dst,.svg,application/json,image/svg+xml"
+            resetRef={resetFileInput}
+          >
             {(props) => (
               <Button {...props} variant="default" leftSection={<Upload size={16} />}>
-                Importer un fichier
+                Importer un fichier (dstory ou egon)
               </Button>
             )}
           </FileButton>

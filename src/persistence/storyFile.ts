@@ -1,4 +1,5 @@
 import { parseDocument, type DstoryDocument, type ParseResult } from './document'
+import { isEgonFileName, looksLikeEgon, readEgon } from './egon/egonImport'
 
 export const STORY_FILE_EXTENSION = '.dstory.json'
 /** Taille maximale d'un fichier importé (une story fait typiquement quelques Ko). */
@@ -20,7 +21,7 @@ export const fileNameFor = (title: string) => `${slugify(title)}${STORY_FILE_EXT
 
 export const serializeStory = (doc: DstoryDocument) => JSON.stringify(doc, null, 2)
 
-/** Lit et valide un fichier de story (erreurs lisibles, réparations comprises). */
+/** Lit et valide un fichier de story dstory ou egon (erreurs lisibles, réparations comprises). */
 export async function readStoryFile(file: File): Promise<ParseResult> {
   if (file.size > MAX_STORY_FILE_SIZE) {
     return {
@@ -28,12 +29,17 @@ export async function readStoryFile(file: File): Promise<ParseResult> {
       error: 'Fichier trop volumineux pour être une story dstory (5 Mo maximum).',
     }
   }
+  const text = await file.text()
+  // Fichiers egon.io : .egn, .egn.svg (ou SVG contenant une story egon).
+  if (isEgonFileName(file.name) || /\.svg$/i.test(file.name)) return readEgon(file.name, text)
   let json: unknown
   try {
-    json = JSON.parse(await file.text())
+    json = JSON.parse(text)
   } catch {
     return { ok: false, error: 'Fichier illisible : JSON invalide.' }
   }
+  if (!(json as { format?: unknown })?.format && looksLikeEgon(json))
+    return readEgon(file.name, text)
   return parseDocument(json)
 }
 

@@ -17,7 +17,7 @@ describe('diagramStore', () => {
         id,
         type: 'element',
         position: { x: 10, y: 20 },
-        data: { icon: 'person', label: 'Personne' },
+        data: { kind: 'actor', icon: 'person', label: 'Personne' },
       }),
     ])
     store().undo()

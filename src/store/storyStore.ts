@@ -37,7 +37,7 @@ type StoryState = {
   /** Vrai pendant le remplacement du diagramme : l'autosave doit l'ignorer. */
   applying: boolean
   /** Message à afficher après une réparation automatique au chargement. */
-  notice: string | null
+  notice: { title: string; message: string } | null
   clearNotice: () => void
 
   init: () => void
@@ -51,7 +51,7 @@ type StoryState = {
   exportStory: (id: string) => Result<void>
   importFile: (file: File) => Promise<ImportResult>
   /** Conflit résolu en écrasant la story locale de même id. */
-  importReplace: (document: DstoryDocument, repairs: string[]) => void
+  importReplace: (document: DstoryDocument, repairs: string[], noticeTitle?: string) => void
   /** Conflit résolu en gardant les deux : le fichier devient une nouvelle story. */
   importAsCopy: (document: DstoryDocument, repairs: string[]) => void
   isDirty: () => boolean
@@ -81,7 +81,7 @@ const currentDocument = (meta: DocumentMeta, updatedAt = meta.updatedAt) => {
 }
 
 export const useStoryStore = create<StoryState>()((set, get) => {
-  const apply = (doc: DstoryDocument, repairs: string[] = []) => {
+  const apply = (doc: DstoryDocument, repairs: string[] = [], noticeTitle = 'Story corrigée') => {
     set({ applying: true })
     useDiagramStore.getState().load(fromDocument(doc))
     const { id, title, createdAt, updatedAt } = doc
@@ -97,7 +97,7 @@ export const useStoryStore = create<StoryState>()((set, get) => {
     if (repairs.length > 0) {
       // La version réparée remplace aussitôt l'ancienne dans le stockage.
       repository.saveStory(doc)
-      set({ notice: `« ${title} » : ${repairs.join(' ')}` })
+      set({ notice: { title: noticeTitle, message: `« ${title} » : ${repairs.join(' ')}` } })
     }
     get().refresh()
   }
@@ -200,15 +200,19 @@ export const useStoryStore = create<StoryState>()((set, get) => {
           existingTitle: existing.title,
         }
       }
-      get().importReplace(parsed.document, parsed.repairs)
+      get().importReplace(
+        parsed.document,
+        parsed.repairs,
+        parsed.origin === 'egon' ? 'Import egon : à savoir' : undefined,
+      )
       return { status: 'imported' }
     },
 
-    importReplace: (document, repairs) => {
+    importReplace: (document, repairs, noticeTitle) => {
       // La story courante est enregistrée avant d'être quittée… sauf si c'est elle qu'on remplace.
       if (get().meta && get().meta?.id !== document.id) get().saveNow()
       repository.saveStory(document)
-      apply(document, repairs)
+      apply(document, repairs, noticeTitle)
     },
 
     importAsCopy: (document, repairs) => {
