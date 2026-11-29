@@ -24,7 +24,9 @@ import { ActivityEdge } from './ActivityEdge'
 import { AnnotationNode } from './AnnotationNode'
 import { AssociationEdge } from './AssociationEdge'
 import { ElementNode } from './ElementNode'
+import { FrameDrawer } from './FrameDrawer'
 import { GroupNode } from './GroupNode'
+import { SelectionToolbar } from './SelectionToolbar'
 
 const nodeTypes: NodeTypes = { element: ElementNode, frame: GroupNode, annotation: AnnotationNode }
 
@@ -51,6 +53,7 @@ export function Canvas() {
   const beginDrag = useDiagramStore((state) => state.beginDrag)
   const endDrag = useDiagramStore((state) => state.endDrag)
   const connectingFrom = useDiagramStore((state) => state.connectingFrom)
+  const drawingFrame = useDiagramStore((state) => state.drawingFrame)
   const cancelConnecting = useDiagramStore((state) => state.cancelConnecting)
   const setEditingEdge = useDiagramStore((state) => state.setEditingEdge)
   const colorScheme = useComputedColorScheme('light')
@@ -175,6 +178,17 @@ export function Canvas() {
         {replay.active && (
           <Panel position="bottom-center">
             <ReplayBar count={replay.count} />
+          </Panel>
+        )}
+        {editable && <SelectionToolbar />}
+        {editable && drawingFrame && <FrameDrawer />}
+        {drawingFrame && (
+          <Panel position="top-center">
+            <Paper shadow="sm" withBorder className="px-3 py-1">
+              <Text size="sm">
+                Tracez le cadre autour des éléments à grouper — Échap pour annuler
+              </Text>
+            </Paper>
           </Panel>
         )}
         {connectingFrom && (

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createAnnotationNode, createElementNode, createGroupNode } from './factories'
-import { groupMembers, nodeRect } from './geometry'
+import { frameAround, groupMembers, nodeRect, rectBetween } from './geometry'
 
 // Éléments mesurés 40×60, centrés sur leur position (nodeOrigin 0,5).
 const element = (id: string, x: number, y: number) => ({
@@ -35,5 +35,29 @@ describe('geometry', () => {
     const inner = createGroupNode('inner', { x: 10, y: 10, width: 100, height: 100 }, 'A')
     const overlapping = createGroupNode('over', { x: 250, y: 10, width: 100, height: 100 }, 'B')
     expect([...groupMembers(frame, [frame, inner, overlapping])]).toEqual(['inner'])
+  })
+})
+
+describe('frameAround', () => {
+  it('englobe les rectangles avec une marge (plus haute en haut, pour le nom)', () => {
+    expect(
+      frameAround([
+        { x: 0, y: 0, width: 40, height: 60 },
+        { x: 200, y: 100, width: 40, height: 60 },
+      ]),
+    ).toEqual({ x: -24, y: -40, width: 288, height: 224 })
+  })
+
+  it('ne crée rien sans rectangle', () => {
+    expect(frameAround([])).toBeNull()
+  })
+
+  it('normalise un rectangle tracé dans n’importe quel sens', () => {
+    expect(rectBetween({ x: 50, y: 80 }, { x: 10, y: 20 })).toEqual({
+      x: 10,
+      y: 20,
+      width: 40,
+      height: 60,
+    })
   })
 })

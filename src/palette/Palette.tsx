@@ -7,8 +7,17 @@ import { useDiagramStore } from '../store/diagramStore'
 import { useReplayStore } from '../store/replayStore'
 import { IconSetModal } from './IconSetModal'
 
-/** `data` : contenu glissé vers le canvas (`actor:person`, `tool:group`…). */
-type PaletteEntry = { data: string; label: string; Icon: LucideIcon }
+/**
+ * `data` : contenu glissé vers le canvas (`actor:person`, `tool:group`…).
+ * `onClick` / `active` : outil activé au clic (cadre de groupe : on le trace ensuite).
+ */
+type PaletteEntry = {
+  data: string
+  label: string
+  Icon: LucideIcon
+  onClick?: () => void
+  active?: boolean
+}
 
 const iconEntries = (kind: ElementKind, keys: IconKey[]): PaletteEntry[] =>
   keys.map((key) => ({
@@ -16,12 +25,6 @@ const iconEntries = (kind: ElementKind, keys: IconKey[]): PaletteEntry[] =>
     label: ICONS[key].label,
     Icon: ICONS[key].Icon,
   }))
-
-const TOOL_ENTRIES: PaletteEntry[] = TOOLS.map(({ key, label, Icon }) => ({
-  data: key,
-  label,
-  Icon,
-}))
 
 function PaletteItem({ item }: { item: PaletteEntry }) {
   // Pendant le replay, la palette est inactive (lecture seule).
@@ -34,7 +37,9 @@ function PaletteItem({ item }: { item: PaletteEntry }) {
   return (
     <Tooltip label={item.label} position="right" withArrow>
       <ActionIcon
-        variant="light"
+        variant={item.active ? 'filled' : 'light'}
+        aria-pressed={item.onClick ? !!item.active : undefined}
+        onClick={replaying ? undefined : item.onClick}
         size="xl"
         aria-label={item.label}
         draggable={!replaying}
@@ -51,10 +56,24 @@ export function Palette() {
   const iconSet = useDiagramStore((state) => state.iconSet)
   const replaying = useReplayStore((state) => state.active)
   const [configuring, setConfiguring] = useState(false)
+  const drawingFrame = useDiagramStore((state) => state.drawingFrame)
+  const startDrawingFrame = useDiagramStore((state) => state.startDrawingFrame)
+  const cancelDrawingFrame = useDiagramStore((state) => state.cancelDrawingFrame)
+  const toolEntries: PaletteEntry[] = TOOLS.map(({ key, label, Icon }) =>
+    key === 'tool:group'
+      ? {
+          data: key,
+          label: `${label} — cliquer puis tracer la zone`,
+          Icon,
+          active: drawingFrame,
+          onClick: drawingFrame ? cancelDrawingFrame : startDrawingFrame,
+        }
+      : { data: key, label, Icon },
+  )
   const sections = [
     { title: 'Acteurs', items: iconEntries('actor', iconSet.actors) },
     { title: 'Objets', items: iconEntries('workObject', iconSet.workObjects) },
-    { title: 'Contexte', items: TOOL_ENTRIES },
+    { title: 'Contexte', items: toolEntries },
   ]
 
   return (

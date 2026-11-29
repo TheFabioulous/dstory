@@ -39,3 +39,30 @@ export function groupMembers(group: DiagramNode, nodes: DiagramNode[]): Set<stri
   }
   return members
 }
+
+/** Marges d'un cadre créé autour d'éléments (plus haute en haut, pour son nom). */
+export const FRAME_PADDING = { side: 24, top: 40 }
+
+/** Cadre englobant des rectangles, avec ses marges ; `null` sans rectangle. */
+export function frameAround(rects: Rect[]): Rect | null {
+  if (rects.length === 0) return null
+  const left = Math.min(...rects.map((r) => r.x))
+  const top = Math.min(...rects.map((r) => r.y))
+  const right = Math.max(...rects.map((r) => r.x + r.width))
+  const bottom = Math.max(...rects.map((r) => r.y + r.height))
+  const { side, top: topPadding } = FRAME_PADDING
+  return {
+    x: left - side,
+    y: top - topPadding,
+    width: right - left + side * 2,
+    height: bottom - top + side + topPadding,
+  }
+}
+
+/** Rectangle normalisé entre deux coins quelconques. */
+export const rectBetween = (a: { x: number; y: number }, b: { x: number; y: number }): Rect => ({
+  x: Math.min(a.x, b.x),
+  y: Math.min(a.y, b.y),
+  width: Math.abs(a.x - b.x),
+  height: Math.abs(a.y - b.y),
+})

@@ -9,7 +9,7 @@ import {
   createGroupNode,
   type Rect,
 } from '../model/factories'
-import { groupMembers } from '../model/geometry'
+import { frameAround, groupMembers, nodeRect } from '../model/geometry'
 import { ICONS } from '../model/icons'
 import { DEFAULT_ICON_SET, sameIconSet, type IconSet } from '../model/iconSet'
 import {
@@ -42,11 +42,15 @@ type DiagramState = {
   editingEdgeId: string | null
   /** Source du mode « connecter » (barre contextuelle). */
   connectingFrom: string | null
+  /** Mode « tracer un cadre » (outil Cadre de groupe de la palette). */
+  drawingFrame: boolean
 
   onNodesChange: OnNodesChange<DiagramNode>
   onEdgesChange: OnEdgesChange<DiagramEdge>
   addElement: (kind: ElementKind, icon: IconKey, position: XYPosition) => string
   addGroup: (rect: Rect) => string
+  /** Cadre ajusté autour des nœuds donnés, sélectionné à sa création ; `null` sans nœud. */
+  addGroupAround: (ids: string[]) => string | null
   addAnnotation: (position: XYPosition) => string
   /** Libellé d'un élément ou d'un groupe, texte d'une annotation. */
   setNodeText: (id: string, value: string) => void
@@ -66,6 +70,8 @@ type DiagramState = {
   clearSelection: () => void
   startConnecting: (id: string) => void
   cancelConnecting: () => void
+  startDrawingFrame: () => void
+  cancelDrawingFrame: () => void
   setEditingEdge: (id: string | null) => void
   /** Début d'un drag ou d'un redimensionnement ; `dragged` : nœuds saisis (les groupes emmènent leurs membres). */
   beginDrag: (dragged?: DiagramNode[]) => void
@@ -111,6 +117,7 @@ const initialState = () => ({
   dragGroups: null,
   editingEdgeId: null,
   connectingFrom: null,
+  drawingFrame: false,
 })
 
 export const useDiagramStore = create<DiagramState>()((set, get) => {
@@ -173,6 +180,17 @@ export const useDiagramStore = create<DiagramState>()((set, get) => {
     addGroup: (rect) => {
       const id = crypto.randomUUID()
       commit({ nodes: [...get().nodes, createGroupNode(id, rect, 'Groupe')] })
+      return id
+    },
+
+    addGroupAround: (ids) => {
+      const { nodes } = get()
+      const wanted = new Set(ids)
+      const rect = frameAround(nodes.filter((node) => wanted.has(node.id)).map(nodeRect))
+      if (!rect) return null
+      const id = crypto.randomUUID()
+      const group = { ...createGroupNode(id, rect, 'Groupe'), selected: true }
+      commit({ nodes: [group, ...nodes.map((node) => ({ ...node, selected: false }))] })
       return id
     },
 
@@ -281,8 +299,10 @@ export const useDiagramStore = create<DiagramState>()((set, get) => {
         edges: get().edges.map((edge) => (edge.selected ? { ...edge, selected: false } : edge)),
       }),
 
-    startConnecting: (id) => set({ connectingFrom: id }),
+    startConnecting: (id) => set({ connectingFrom: id, drawingFrame: false }),
     cancelConnecting: () => set({ connectingFrom: null }),
+    startDrawingFrame: () => set({ drawingFrame: true, connectingFrom: null }),
+    cancelDrawingFrame: () => set({ drawingFrame: false }),
     setEditingEdge: (id) => set({ editingEdgeId: id }),
 
     beginDrag: (dragged = []) => {

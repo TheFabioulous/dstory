@@ -1,5 +1,6 @@
 import { Text, TextInput } from '@mantine/core'
 import { NodeResizer, type NodeProps } from '@xyflow/react'
+import { GROUP_MIN_SIZE } from '../model/factories'
 import type { DiagramGroup } from '../model/types'
 import { useDiagramStore } from '../store/diagramStore'
 import { useReplayStore } from '../store/replayStore'
@@ -22,8 +23,8 @@ export function GroupNode({ id, data, selected }: NodeProps<DiagramGroup>) {
     >
       <NodeResizer
         isVisible={selected && !replaying}
-        minWidth={120}
-        minHeight={80}
+        minWidth={GROUP_MIN_SIZE.width}
+        minHeight={GROUP_MIN_SIZE.height}
         onResizeStart={() => beginDrag()}
         onResizeEnd={() => endDrag()}
       />

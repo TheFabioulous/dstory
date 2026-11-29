@@ -45,4 +45,14 @@ describe('Palette', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Appliquer' }))
     expect(useDiagramStore.getState().iconSet.actors).toEqual(['person', 'group', 'system', 'book'])
   })
+
+  it('active le tracé d’un cadre au clic sur l’outil, et le désactive au second clic', () => {
+    renderApp(<Palette />)
+    const tool = screen.getByRole('button', { name: /Cadre de groupe/ })
+    fireEvent.click(tool)
+    expect(useDiagramStore.getState().drawingFrame).toBe(true)
+    expect(tool).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(tool)
+    expect(useDiagramStore.getState().drawingFrame).toBe(false)
+  })
 })

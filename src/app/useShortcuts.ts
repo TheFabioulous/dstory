@@ -28,12 +28,14 @@ export function useShortcuts() {
   // ⌘S fonctionne aussi pendant la saisie d'un libellé ; empêche la sauvegarde du navigateur.
   useHotkeys([['mod+S', () => saveNow()]], [], true)
 
-  // Échap annule le mode « connecter », sinon quitte le replay. Écouté en phase de capture : un Tooltip Mantine ouvert
+  // Échap annule le tracé d'un cadre ou le mode « connecter », sinon quitte le replay. Écouté en phase de capture : un Tooltip Mantine ouvert
   // (survol du bouton « Connecter ») consomme sinon l'événement avant qu'il n'atteigne useHotkeys.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
-      if (useDiagramStore.getState().connectingFrom) cancelConnecting()
+      const diagram = useDiagramStore.getState()
+      if (diagram.drawingFrame) diagram.cancelDrawingFrame()
+      else if (diagram.connectingFrom) cancelConnecting()
       else if (useReplayStore.getState().active) useReplayStore.getState().stop()
     }
     window.addEventListener('keydown', onKeyDown, true)

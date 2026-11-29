@@ -8,12 +8,12 @@ import { renderApp } from '../test/render'
 import { ElementNode } from './ElementNode'
 
 // Rendu isolé du nœud : le drag d3 de React Flow ne fonctionne pas sous jsdom.
-const renderNode = (id: string) => {
+const renderNode = (id: string, selected = false) => {
   const node = useDiagramStore.getState().nodes.find((n) => n.id === id) as DiagramElement
   const props = {
     id,
     data: node.data,
-    selected: false,
+    selected,
     type: 'element',
   } as NodeProps<DiagramElement>
   return renderApp(<ElementNode {...props} />)
@@ -48,6 +48,21 @@ describe('ElementNode', () => {
     await user.type(screen.getByRole('textbox', { name: 'Libellé' }), 'xyz{Escape}')
     expect(label()).toBe('Personne')
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+  })
+
+  it('affiche ses poignées, agrandies, quand il est sélectionné', () => {
+    const handles = (container: HTMLElement) => [
+      ...container.querySelectorAll<HTMLElement>('.react-flow__handle'),
+    ]
+    const idle = renderNode(id).container
+    expect(handles(idle).every((h) => h.classList.contains('opacity-0'))).toBe(true)
+    idle.remove()
+    const selected = handles(renderNode(id, true).container)
+    expect(selected).toHaveLength(4)
+    for (const handle of selected) {
+      expect(handle).toHaveClass('opacity-100', 'size-3')
+      expect(handle.style.getPropertyValue('--handle-scale')).toBe('1')
+    }
   })
 
   it('ignore un libellé vide', async () => {

@@ -292,3 +292,41 @@ describe('icônes', () => {
     expect(store().iconSet.actors).toEqual(['person', 'group', 'system'])
   })
 })
+
+describe('cadres de groupe', () => {
+  beforeEach(() => store().reset())
+
+  const measured = { width: 40, height: 60 }
+
+  it('encadre des nœuds et sélectionne le nouveau cadre, annulable', () => {
+    const a = store().addElement('actor', 'person', { x: 0, y: 0 })
+    const b = store().addElement('workObject', 'document', { x: 200, y: 100 })
+    useDiagramStore.setState({
+      nodes: store().nodes.map((node) => ({ ...node, measured, selected: true })),
+    })
+    const id = store().addGroupAround([a, b])
+    const group = store().nodes.find((node) => node.id === id)
+    expect(group).toMatchObject({ type: 'frame', selected: true, width: 288, height: 224 })
+    expect(group?.position).toEqual({ x: -44, y: -70 })
+    expect(
+      store()
+        .nodes.filter((node) => node.selected)
+        .map((node) => node.id),
+    ).toEqual([id])
+    store().undo()
+    expect(store().nodes.some((node) => node.id === id)).toBe(false)
+  })
+
+  it('n’encadre rien sans nœud', () => {
+    expect(store().addGroupAround([])).toBeNull()
+  })
+
+  it('le mode « tracer un cadre » et le mode « connecter » s’excluent', () => {
+    const a = store().addElement('actor', 'person', { x: 0, y: 0 })
+    store().startDrawingFrame()
+    store().startConnecting(a)
+    expect(store().drawingFrame).toBe(false)
+    store().startDrawingFrame()
+    expect(store().connectingFrom).toBeNull()
+  })
+})

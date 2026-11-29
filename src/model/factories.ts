@@ -23,6 +23,7 @@ export const createElementNode = (
 })
 
 export const GROUP_DEFAULT_SIZE = { width: 320, height: 200 }
+export const GROUP_MIN_SIZE = { width: 120, height: 80 }
 
 export type { Rect } from './geometry'
 
