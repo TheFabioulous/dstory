@@ -203,7 +203,7 @@ export const titleFromFileName = (fileName: string) =>
     .replace(/_\d{4}-\d{2}-\d{2}$/, '')
     .trim()
 
-/** Convertit un export egon en document dstory (puis validé comme n'importe quelle story). */
+/** Convertit un export egon en document DStory (puis validé comme n'importe quelle story). */
 export function egonToDocument(raw: unknown, fileName: string, now = new Date()): ParseResult {
   const content = egonContent(raw)
   if (!content) return { ok: false, error: 'Ce fichier ne ressemble pas à une story egon.' }
@@ -328,7 +328,7 @@ export function egonToDocument(raw: unknown, fileName: string, now = new Date())
   }
 
   if (objects.some((object) => !DEFAULT_COLORS.has((object.pickedColor ?? '').toLowerCase()))) {
-    warnings.push('Couleurs non reprises : dstory n’a pas encore de couleurs.')
+    warnings.push('Couleurs non reprises : DStory n’a pas encore de couleurs.')
   }
   if (invalid) {
     warnings.push(`${plural(invalid, 'élément illisible ignoré', 'éléments illisibles ignorés')}.`)
@@ -362,7 +362,7 @@ export function egonToDocument(raw: unknown, fileName: string, now = new Date())
     iconSet: withUsedIcons(content.iconSet ?? DEFAULT_ICON_SET, [...elements.values()]),
   }
 
-  // Même validation (et mêmes réparations) qu'une story dstory.
+  // Même validation (et mêmes réparations) qu’une story DStory.
   const result = parseDocument(document)
   if (!result.ok) return { ok: false, error: `Story egon non convertible : ${result.error}` }
   return { ...result, repairs: [...warnings, ...result.repairs], origin: 'egon' }

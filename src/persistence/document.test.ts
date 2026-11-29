@@ -98,8 +98,8 @@ describe('document', () => {
     })
   })
 
-  it('refuse ce qui n’est pas un document dstory', () => {
-    expect(parseDocument(null)).toEqual({ ok: false, error: 'Ce n’est pas un document dstory.' })
+  it('refuse ce qui n’est pas un document DStory', () => {
+    expect(parseDocument(null)).toEqual({ ok: false, error: 'Ce n’est pas un document DStory.' })
     expect(parseDocument({ format: 'egon' }).ok).toBe(false)
   })
 

@@ -20,6 +20,7 @@ import {
   ZoomOut,
   type LucideIcon,
 } from 'lucide-react'
+import { Logo } from './Logo'
 import { useDiagramStore } from '../store/diagramStore'
 import { useDisclosure } from '@mantine/hooks'
 import { ImageExportModal } from '../export/ImageExportModal'
@@ -64,7 +65,7 @@ export function Toolbar({ onOpenStories }: { onOpenStories: () => void }) {
     <div className="flex h-full items-center justify-between px-4">
       <div className="flex min-w-0 items-center gap-2">
         <Tool label="Stories" icon={FolderOpen} onClick={onOpenStories} />
-        <Text className="font-semibold">dstory</Text>
+        <Logo />
         <Text className="text-gray-400 dark:text-gray-500">/</Text>
         <StoryTitle />
         <SaveIndicator />

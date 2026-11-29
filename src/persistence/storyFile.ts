@@ -21,12 +21,12 @@ export const fileNameFor = (title: string) => `${slugify(title)}${STORY_FILE_EXT
 
 export const serializeStory = (doc: DstoryDocument) => JSON.stringify(doc, null, 2)
 
-/** Lit et valide un fichier de story dstory ou egon (erreurs lisibles, réparations comprises). */
+/** Lit et valide un fichier de story DStory ou egon (erreurs lisibles, réparations comprises). */
 export async function readStoryFile(file: File): Promise<ParseResult> {
   if (file.size > MAX_STORY_FILE_SIZE) {
     return {
       ok: false,
-      error: 'Fichier trop volumineux pour être une story dstory (5 Mo maximum).',
+      error: 'Fichier trop volumineux pour être une story DStory (5 Mo maximum).',
     }
   }
   const text = await file.text()

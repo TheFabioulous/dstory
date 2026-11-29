@@ -40,13 +40,13 @@ function PaletteItem({ item }: { item: PaletteEntry }) {
         variant={item.active ? 'filled' : 'light'}
         aria-pressed={item.onClick ? !!item.active : undefined}
         onClick={replaying ? undefined : item.onClick}
-        size="xl"
+        size="lg"
         aria-label={item.label}
         draggable={!replaying}
         onDragStart={onDragStart}
         className={replaying ? 'opacity-50' : 'cursor-grab'}
       >
-        <item.Icon size={24} strokeWidth={1.5} />
+        <item.Icon size={22} strokeWidth={1.5} />
       </ActionIcon>
     </Tooltip>
   )
@@ -79,13 +79,15 @@ export function Palette() {
   return (
     <nav aria-label="Palette" className="flex flex-col items-center gap-4 overflow-y-auto py-4">
       {sections.map((section) => (
-        <section key={section.title} className="flex flex-col items-center gap-2">
+        <section key={section.title} className="flex flex-col gap-2">
           <Text size="xs" className="font-semibold text-gray-500 uppercase dark:text-gray-400">
             {section.title}
           </Text>
-          {section.items.map((item) => (
-            <PaletteItem key={item.data} item={item} />
-          ))}
+          <div className="grid grid-cols-3 gap-1.5">
+            {section.items.map((item) => (
+              <PaletteItem key={item.data} item={item} />
+            ))}
+          </div>
         </section>
       ))}
       <Tooltip label="Configurer les icônes" position="right" withArrow>

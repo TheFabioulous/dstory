@@ -121,7 +121,7 @@ export function StoriesDrawer({ opened, onClose }: Props) {
           >
             {(props) => (
               <Button {...props} variant="default" leftSection={<Upload size={16} />}>
-                Importer un fichier (dstory ou egon)
+                Importer un fichier (DStory ou egon)
               </Button>
             )}
           </FileButton>

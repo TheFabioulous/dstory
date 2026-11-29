@@ -78,7 +78,7 @@ export const FALLBACK_ICON: Record<ElementKind, IconKey> = {
   workObject: 'otherObject',
 }
 
-/** Icônes intégrées d'egon.io (suffixe du type `domainStory:actor…` / `…workObject…`) → dstory. */
+/** Icônes intégrées d'egon.io (suffixe du type `domainStory:actor…` / `…workObject…`) → DStory. */
 export const EGON_ICONS: Record<string, IconKey> = Object.fromEntries(
   Object.values(ICONS).flatMap((icon) => (icon.egon ? [[icon.egon, icon.key]] : [])),
 )

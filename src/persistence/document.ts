@@ -191,7 +191,7 @@ export function parseDocument(raw: unknown): ParseResult {
     raw === null ||
     (raw as { format?: unknown }).format !== DOCUMENT_FORMAT
   ) {
-    return { ok: false, error: 'Ce n’est pas un document dstory.' }
+    return { ok: false, error: 'Ce n’est pas un document DStory.' }
   }
   let doc = raw as Record<string, unknown>
   const version = doc.version

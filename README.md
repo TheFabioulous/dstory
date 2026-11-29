@@ -1,4 +1,4 @@
-# dstory
+# DStory
 
 Fork React d'[egon.io](https://egon.io) (Domain Storytelling Modeler).
 

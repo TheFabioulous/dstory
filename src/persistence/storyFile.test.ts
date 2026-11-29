@@ -28,7 +28,7 @@ describe('readStoryFile', () => {
     })
     expect(await readStoryFile(fileOf('{"format":"egon"}'))).toEqual({
       ok: false,
-      error: 'Ce n’est pas un document dstory.',
+      error: 'Ce n’est pas un document DStory.',
     })
   })
 

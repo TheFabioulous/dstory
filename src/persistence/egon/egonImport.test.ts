@@ -82,7 +82,7 @@ describe('import egon', () => {
       '1 activité ignorée (pas entre un acteur et un objet, ou élément manquant).',
     )
     expect(repairs).toContain('1 liaison ignorée (seules les liaisons d’annotation sont reprises).')
-    expect(repairs).toContain('Couleurs non reprises : dstory n’a pas encore de couleurs.')
+    expect(repairs).toContain('Couleurs non reprises : DStory n’a pas encore de couleurs.')
   })
 
   it('lit la story cachée dans un .egn.svg écrit comme egon (%3CDST%3E…%3C/DST%3E)', () => {

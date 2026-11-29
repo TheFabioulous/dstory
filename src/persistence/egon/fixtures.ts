@@ -1,5 +1,5 @@
 /**
- * Fichiers egon de test, écrits pour dstory d'après le format documenté d'egon.io
+ * Fichiers egon de test, écrits pour DStory d'après le format documenté d'egon.io
  * (structure { iconSet, domainStory: { businessObjects } }, x / y = coin haut-gauche, 75×75).
  */
 export const egonStory = {
