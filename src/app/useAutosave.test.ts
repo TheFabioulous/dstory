@@ -33,7 +33,7 @@ describe('autosave', () => {
   })
 
   it('passe en attente puis enregistre après le délai', () => {
-    diagram().addElement('person', { x: 0, y: 0 })
+    diagram().addElement('actor', 'person', { x: 0, y: 0 })
     expect(story().status).toBe('pending')
     vi.advanceTimersByTime(499)
     expect(writes()).toBe(0)
@@ -43,15 +43,15 @@ describe('autosave', () => {
   })
 
   it('regroupe des modifications rapprochées', () => {
-    diagram().addElement('person', { x: 0, y: 0 })
+    diagram().addElement('actor', 'person', { x: 0, y: 0 })
     vi.advanceTimersByTime(300)
-    diagram().addElement('document', { x: 100, y: 0 })
+    diagram().addElement('workObject', 'document', { x: 100, y: 0 })
     vi.advanceTimersByTime(500)
     expect(writes()).toBe(1)
   })
 
   it('n’enregistre pas un simple changement de sélection', () => {
-    const id = diagram().addElement('person', { x: 0, y: 0 })
+    const id = diagram().addElement('actor', 'person', { x: 0, y: 0 })
     vi.advanceTimersByTime(500)
     diagram().onNodesChange(
       new NodeChangeset<DiagramNode>([{ id, type: 'select', selected: true }]),
@@ -62,7 +62,7 @@ describe('autosave', () => {
   })
 
   it('n’enregistre pas pendant un drag', () => {
-    const id = diagram().addElement('person', { x: 0, y: 0 })
+    const id = diagram().addElement('actor', 'person', { x: 0, y: 0 })
     vi.advanceTimersByTime(500)
     diagram().beginDrag()
     diagram().onNodesChange(

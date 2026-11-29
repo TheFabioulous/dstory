@@ -16,7 +16,7 @@ import { ReplayBar } from '../app/ReplayBar'
 import { useReplay } from '../app/useReplay'
 import { canConnect } from '../model/activities'
 import { GROUP_DEFAULT_SIZE } from '../model/factories'
-import { ICON_DRAG_MIME, isIconKey, isToolKey } from '../model/icons'
+import { ICON_DRAG_MIME, isToolKey, parseIconDragData } from '../model/icons'
 import type { DiagramEdge, DiagramNode } from '../model/types'
 import { useDiagramStore } from '../store/diagramStore'
 import { useStoryStore } from '../store/storyStore'
@@ -123,7 +123,8 @@ export function Canvas() {
 
   const onDrop = (event: DragEvent) => {
     const key = event.dataTransfer.getData(ICON_DRAG_MIME)
-    if (!editable || !(isIconKey(key) || isToolKey(key))) return
+    const element = parseIconDragData(key)
+    if (!editable || !(element || isToolKey(key))) return
     event.preventDefault()
     const point = screenToFlowPosition({ x: event.clientX, y: event.clientY })
     if (key === 'tool:group') {
@@ -131,8 +132,8 @@ export function Canvas() {
       addGroup({ x: point.x - width / 2, y: point.y - height / 2, width, height })
     } else if (key === 'tool:annotation') {
       addAnnotation(point)
-    } else {
-      addElement(key, point)
+    } else if (element) {
+      addElement(element.kind, element.icon, point)
     }
   }
 

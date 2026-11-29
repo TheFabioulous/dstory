@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { canConnect, linkKind, nextNumber, numberFor } from './activities'
 import { createAnnotationNode, createAssociationEdge, createGroupNode } from './factories'
-import { defaultKindOf } from './icons'
 import type { DiagramEdge, DiagramElement, IconKey } from './types'
 
+const kindFor = (icon: IconKey) =>
+  ['person', 'group', 'system'].includes(icon) ? ('actor' as const) : ('workObject' as const)
 const node = (id: string, icon: IconKey): DiagramElement => ({
   id,
   type: 'element',
   position: { x: 0, y: 0 },
-  data: { kind: defaultKindOf(icon), icon, label: id },
+  data: { kind: kindFor(icon), icon, label: id },
 })
 const edge = (number: number | null): DiagramEdge => ({
   id: crypto.randomUUID(),

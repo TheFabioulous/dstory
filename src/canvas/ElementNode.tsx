@@ -1,9 +1,10 @@
-import { ActionIcon, Text, TextInput, Tooltip } from '@mantine/core'
+import { ActionIcon, Popover, Text, TextInput, Tooltip } from '@mantine/core'
 import { Handle, NodeToolbar, Position, useConnection, type NodeProps } from '@xyflow/react'
-import { MoveUpRight } from 'lucide-react'
+import { MoveUpRight, Shapes } from 'lucide-react'
 import { useRef, useState, type KeyboardEvent } from 'react'
 import { canConnect } from '../model/activities'
 import { ICONS } from '../model/icons'
+import { IconPicker } from '../palette/IconPicker'
 import type { DiagramElement } from '../model/types'
 import { useDiagramStore } from '../store/diagramStore'
 import { useReplayStore } from '../store/replayStore'
@@ -13,6 +14,8 @@ const HANDLES = [Position.Top, Position.Right, Position.Bottom, Position.Left]
 export function ElementNode({ id, data, selected }: NodeProps<DiagramElement>) {
   const setNodeText = useDiagramStore((state) => state.setNodeText)
   const startConnecting = useDiagramStore((state) => state.startConnecting)
+  const setElementIcon = useDiagramStore((state) => state.setElementIcon)
+  const [picking, setPicking] = useState(false)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(data.label)
   // Évite un double traitement quand Entrée/Échap est suivi du blur provoqué par le démontage.
@@ -62,16 +65,50 @@ export function ElementNode({ id, data, selected }: NodeProps<DiagramElement>) {
       }`}
     >
       <NodeToolbar isVisible={selected && !editing && !replaying} position={Position.Top}>
-        <Tooltip label="Connecter">
-          <ActionIcon
-            variant="default"
-            size="md"
-            aria-label="Connecter"
-            onClick={() => startConnecting(id)}
+        <div className="flex gap-1">
+          <Tooltip label="Connecter">
+            <ActionIcon
+              variant="default"
+              size="md"
+              aria-label="Connecter"
+              onClick={() => startConnecting(id)}
+            >
+              <MoveUpRight size={16} />
+            </ActionIcon>
+          </Tooltip>
+          <Popover
+            // Fermé dès que l'élément est désélectionné (la barre disparaît).
+            opened={picking && selected}
+            onChange={setPicking}
+            position="bottom"
+            shadow="md"
+            trapFocus
+            withArrow
           >
-            <MoveUpRight size={16} />
-          </ActionIcon>
-        </Tooltip>
+            <Popover.Target>
+              <Tooltip label="Changer l’icône" disabled={picking}>
+                <ActionIcon
+                  variant="default"
+                  size="md"
+                  aria-label="Changer l’icône"
+                  onClick={() => setPicking((open) => !open)}
+                >
+                  <Shapes size={16} />
+                </ActionIcon>
+              </Tooltip>
+            </Popover.Target>
+            <Popover.Dropdown>
+              <IconPicker
+                kind={data.kind}
+                value={data.icon}
+                onPick={(icon) => {
+                  setElementIcon(id, icon)
+                  setPicking(false)
+                }}
+              />
+            </Popover.Dropdown>
+          </Popover>
+        </div>
       </NodeToolbar>
       {HANDLES.map((position) => (
         <Handle

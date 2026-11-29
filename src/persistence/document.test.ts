@@ -6,6 +6,7 @@ import {
   createElementNode,
   createGroupNode,
 } from '../model/factories'
+import { DEFAULT_ICON_SET } from '../model/iconSet'
 import { isElement } from '../model/types'
 import { fromDocument, parseDocument, toDocument, type DstoryDocument } from './document'
 
@@ -48,6 +49,7 @@ describe('document', () => {
       groups: [],
       annotations: [],
       associations: [],
+      iconSet: DEFAULT_ICON_SET,
     })
   })
 
@@ -71,7 +73,29 @@ describe('document', () => {
     const { nodes, edges } = fromDocument(parsed.document)
     const kinds = Object.fromEntries(nodes.map((n) => [n.id, isElement(n) && n.data.kind]))
     expect(kinds).toMatchObject({ p: 'workObject', b: 'actor' })
-    expect(toDocument(meta, nodes, edges)).toEqual(doc)
+    expect(toDocument(meta, nodes, edges, parsed.document.iconSet)).toEqual(doc)
+  })
+
+  it('déduit le jeu d’icônes d’une ancienne story : défaut + icônes utilisées', () => {
+    const doc = structuredClone(valid()) as Partial<DstoryDocument>
+    delete doc.iconSet
+    doc.workObjects!.push({ id: 'b', icon: 'book', label: 'Livre', x: 0, y: 0 })
+    const parsed = parseDocument(doc)
+    expect(parsed.ok && parsed.document.iconSet).toEqual({
+      actors: DEFAULT_ICON_SET.actors,
+      workObjects: [...DEFAULT_ICON_SET.workObjects, 'book'],
+    })
+  })
+
+  it('garde le jeu d’icônes enregistré, sans doublon ni icône de repli', () => {
+    const parsed = parseDocument({
+      ...valid(),
+      iconSet: { actors: ['book', 'otherActor', 'book'], workObjects: ['book', 'euro'] },
+    })
+    expect(parsed.ok && parsed.document.iconSet).toEqual({
+      actors: ['book'],
+      workObjects: ['euro'],
+    })
   })
 
   it('refuse ce qui n’est pas un document dstory', () => {

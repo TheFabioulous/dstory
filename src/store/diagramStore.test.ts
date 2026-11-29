@@ -11,7 +11,7 @@ describe('diagramStore', () => {
   beforeEach(() => store().reset())
 
   it('ajoute un élément avec le libellé par défaut, annulable', () => {
-    const id = store().addElement('person', { x: 10, y: 20 })
+    const id = store().addElement('actor', 'person', { x: 10, y: 20 })
     expect(store().nodes).toEqual([
       expect.objectContaining({
         id,
@@ -27,7 +27,7 @@ describe('diagramStore', () => {
   })
 
   it('renomme un élément, annulable', () => {
-    const id = store().addElement('mail', { x: 0, y: 0 })
+    const id = store().addElement('workObject', 'mail', { x: 0, y: 0 })
     store().setNodeText(id, 'Facture')
     expect((store().nodes[0] as DiagramElement).data.label).toBe('Facture')
     store().undo()
@@ -35,13 +35,13 @@ describe('diagramStore', () => {
   })
 
   it('ignore un renommage identique', () => {
-    const id = store().addElement('mail', { x: 0, y: 0 })
+    const id = store().addElement('workObject', 'mail', { x: 0, y: 0 })
     store().setNodeText(id, 'Email')
     expect(store().history.past).toHaveLength(1)
   })
 
   it('un drag ne crée qu’une seule entrée d’historique', () => {
-    const id = store().addElement('person', { x: 0, y: 0 })
+    const id = store().addElement('actor', 'person', { x: 0, y: 0 })
     store().beginDrag()
     for (const x of [5, 10, 15]) {
       store().onNodesChange(
@@ -56,21 +56,21 @@ describe('diagramStore', () => {
   })
 
   it('un drag sans déplacement ne crée pas d’entrée', () => {
-    store().addElement('person', { x: 0, y: 0 })
+    store().addElement('actor', 'person', { x: 0, y: 0 })
     store().beginDrag()
     store().endDrag()
     expect(store().history.past).toHaveLength(1)
   })
 
   it('la sélection ne crée pas d’entrée et n’est pas restaurée par undo', () => {
-    const id = store().addElement('person', { x: 0, y: 0 })
+    const id = store().addElement('actor', 'person', { x: 0, y: 0 })
     store().onNodesChange(changes({ id, type: 'select', selected: true }))
     expect(store().nodes[0].selected).toBe(true)
     expect(store().history.past).toHaveLength(1)
   })
 
   it('supprime un élément, annulable', async () => {
-    const id = store().addElement('person', { x: 0, y: 0 })
+    const id = store().addElement('actor', 'person', { x: 0, y: 0 })
     await store().beforeDelete()
     store().onNodesChange(changes({ id, type: 'remove' }))
     expect(store().nodes).toEqual([])
@@ -83,9 +83,9 @@ describe('activités', () => {
   beforeEach(() => store().reset())
 
   const setup = () => {
-    const actor = store().addElement('person', { x: 0, y: 0 })
-    const doc = store().addElement('document', { x: 200, y: 0 })
-    const group = store().addElement('group', { x: 400, y: 0 })
+    const actor = store().addElement('actor', 'person', { x: 0, y: 0 })
+    const doc = store().addElement('workObject', 'document', { x: 200, y: 0 })
+    const group = store().addElement('actor', 'group', { x: 400, y: 0 })
     return { actor, doc, group }
   }
 
@@ -101,7 +101,7 @@ describe('activités', () => {
 
   it('ignore une connexion invalide (acteur → acteur, objet → objet, boucle)', () => {
     const { actor, doc, group } = setup()
-    const mail = store().addElement('mail', { x: 0, y: 200 })
+    const mail = store().addElement('workObject', 'mail', { x: 0, y: 200 })
     expect(store().connect(actor, group)).toBeNull()
     expect(store().connect(doc, mail)).toBeNull()
     expect(store().connect(doc, doc)).toBeNull()
@@ -187,8 +187,8 @@ describe('activités', () => {
     // Les éléments ne sont pas mesurés dans ce test : taille 0, centre = position.
     const setup = () => {
       const group = store().addGroup({ x: 0, y: 0, width: 300, height: 200 })
-      const inside = store().addElement('person', { x: 100, y: 100 })
-      const outside = store().addElement('document', { x: 500, y: 100 })
+      const inside = store().addElement('actor', 'person', { x: 100, y: 100 })
+      const outside = store().addElement('workObject', 'document', { x: 500, y: 100 })
       return { group, inside, outside }
     }
     const dragGroup = (group: string, steps: number[]) => {
@@ -260,5 +260,35 @@ describe('activités', () => {
       expect(store().nodes.map((n) => n.id)).toContain(inside)
       expect(store().nodes.map((n) => n.id)).not.toContain(group)
     })
+  })
+})
+
+describe('icônes', () => {
+  beforeEach(() => store().reset())
+
+  const element = (id: string) => store().nodes.find((node) => node.id === id) as DiagramElement
+
+  it('change l’icône d’un élément sans changer son type, annulable', () => {
+    const id = store().addElement('actor', 'person', { x: 0, y: 0 })
+    store().setElementIcon(id, 'book')
+    expect(element(id).data).toEqual({ kind: 'actor', icon: 'book', label: 'Livre' })
+    store().undo()
+    expect(element(id).data.icon).toBe('person')
+  })
+
+  it('garde un libellé saisi en changeant d’icône', () => {
+    const id = store().addElement('workObject', 'document', { x: 0, y: 0 })
+    store().setNodeText(id, 'Bon de commande')
+    store().setElementIcon(id, 'receipt')
+    expect(element(id).data.label).toBe('Bon de commande')
+  })
+
+  it('charge le jeu d’icônes de la story, sans l’inscrire dans l’historique', () => {
+    store().load({ nodes: [], edges: [], iconSet: { actors: ['book'], workObjects: [] } })
+    expect(store().iconSet.actors).toEqual(['book'])
+    store().setIconSet({ actors: ['person'], workObjects: ['euro'] })
+    expect(store().history.past).toHaveLength(0)
+    store().reset()
+    expect(store().iconSet.actors).toEqual(['person', 'group', 'system'])
   })
 })

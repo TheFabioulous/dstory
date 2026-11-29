@@ -30,6 +30,7 @@ pnpm build
 - Thème clair / sombre
 - Activités (flèches courbes) : tirer depuis une poignée au survol, ou bouton « Connecter » de l'élément sélectionné puis clic sur la cible (Échap annule)
 - Numérotation automatique des activités partant d'un acteur, éditable (numéros partagés possibles) ; verbe saisi à la création, double-clic pour modifier
+- Jeu d'icônes par story (comme egon) : bouton « Configurer les icônes » en bas de la palette, chaque icône (126, dont les 125 d'egon) en acteur, en objet ou absente, recherche en français ou par nom egon ; bouton « Changer l’icône » dans la barre d'un élément sélectionné (le type acteur / objet ne change pas)
 - Contexte (palette) : cadres de groupe nommés et redimensionnables (déplacer un cadre emmène son contenu), annotations de texte reliables par un trait pointillé à un élément ou un cadre
 - Export en image (bouton du header) : PNG (×2) ou SVG vectoriel léger (sans foreignObject), thème clair ou sombre rendu hors écran (sans changer l'affichage), fond transparent en option
 - Import egon.io : fichiers `.egn` (v4), `.egn.svg` (y compris ceux d'egon 3.x) et anciens `.dst` via « Importer un fichier » ; les 125 icônes intégrées d’egon ont un équivalent Lucide (icône générique pour une icône personnalisée), en acteur comme en objet, coudes approximés en courbure, avertissements affichés (couleurs, liaisons non reprises)
@@ -39,4 +40,4 @@ pnpm build
 
 ## Format de document
 
-Une story est un JSON versionné (`format: "dstory"`, `version: 1`) avec `actors`, `workObjects`, `activities` et, en option, `groups`, `annotations`, `associations`, validé par un schéma Zod au chargement ([src/persistence/document.ts](src/persistence/document.ts)). Le même format sert à l'export/import de fichiers `.dstory.json` (menu « … » d'une story → Exporter, et « Importer un fichier » dans la liste ; si la story existe déjà : remplacer ou garder les deux).
+Une story est un JSON versionné (`format: "dstory"`, `version: 1`) avec `actors`, `workObjects`, `activities` et, en option, `groups`, `annotations`, `associations` et `iconSet` (la palette de la story ; déduite pour les anciennes stories), validé par un schéma Zod au chargement ([src/persistence/document.ts](src/persistence/document.ts)). Le même format sert à l'export/import de fichiers `.dstory.json` (menu « … » d'une story → Exporter, et « Importer un fichier » dans la liste ; si la story existe déjà : remplacer ou garder les deux).

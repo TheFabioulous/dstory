@@ -1,6 +1,12 @@
 import { z } from 'zod'
 import { bendFromPoint, type Box } from '../../canvas/floating'
 import { EGON_ICONS, FALLBACK_ICON } from '../../model/icons'
+import {
+  DEFAULT_ICON_SET,
+  normalizeIconSet,
+  withUsedIcons,
+  type IconSet,
+} from '../../model/iconSet'
 import type { ElementKind, IconKey } from '../../model/types'
 import {
   DOCUMENT_FORMAT,
@@ -134,7 +140,6 @@ function farthestWaypoint(points: { x: number; y: number }[], from: Box, to: Box
 const plural = (count: number, singular: string, pluralForm: string) =>
   `${count} ${count > 1 ? pluralForm : singular}`
 
-/** Convertit un export egon en document dstory (puis validé comme n'importe quelle story). */
 /**
  * Liste des éléments et titre d'un export egon, quelle que soit sa génération :
  * - v4 : `{ iconSet, domainStory: { title, businessObjects } }` ;
@@ -142,9 +147,34 @@ const plural = (count: number, singular: string, pluralForm: string) =>
  *   chaîne JSON) d'éléments suivis d'entrées `{ info }` (description) et `{ version }` ;
  * - plus ancien : directement ce tableau.
  */
-function egonContent(raw: unknown): { title?: string | null; objects: unknown[] } | null {
-  if (Array.isArray(raw)) return { objects: raw }
+type EgonContent = { title?: string | null; objects: unknown[]; iconSet: IconSet | null }
+
+/**
+ * Jeu d'icônes egon (`iconSet` en v4, `domain` avant) : `{ actors, workObjects }`, chacun un
+ * dictionnaire nom → SVG (ou une liste de noms). Les icônes personnalisées sont ignorées.
+ */
+function egonIconSet(raw: object): IconSet | null {
+  const source = 'iconSet' in raw ? raw.iconSet : 'domain' in raw ? raw.domain : null
+  if (typeof source !== 'object' || source === null) return null
+  const keys = (list: unknown): IconKey[] => {
+    const names = Array.isArray(list)
+      ? list.filter((name): name is string => typeof name === 'string')
+      : typeof list === 'object' && list !== null
+        ? Object.keys(list)
+        : []
+    return names.flatMap((name) => (Object.hasOwn(EGON_ICONS, name) ? [EGON_ICONS[name]] : []))
+  }
+  const set = {
+    actors: keys((source as { actors?: unknown }).actors),
+    workObjects: keys((source as { workObjects?: unknown }).workObjects),
+  }
+  return set.actors.length || set.workObjects.length ? normalizeIconSet(set) : null
+}
+
+function egonContent(raw: unknown): EgonContent | null {
+  if (Array.isArray(raw)) return { objects: raw, iconSet: null }
   if (typeof raw !== 'object' || raw === null) return null
+  const iconSet = egonIconSet(raw)
   if ('dst' in raw) {
     let dst = (raw as { dst: unknown }).dst
     if (typeof dst === 'string') {
@@ -154,11 +184,15 @@ function egonContent(raw: unknown): { title?: string | null; objects: unknown[] 
         return null
       }
     }
-    return Array.isArray(dst) ? { objects: dst } : null
+    return Array.isArray(dst) ? { objects: dst, iconSet } : null
   }
   const parsed = egonSchema.safeParse(raw)
   return parsed.success
-    ? { title: parsed.data.domainStory.title, objects: parsed.data.domainStory.businessObjects }
+    ? {
+        title: parsed.data.domainStory.title,
+        objects: parsed.data.domainStory.businessObjects,
+        iconSet,
+      }
     : null
 }
 
@@ -324,6 +358,8 @@ export function egonToDocument(raw: unknown, fileName: string, now = new Date())
     groups,
     annotations,
     associations,
+    // Jeu egon (sinon celui par défaut), complété des icônes utilisées par la story.
+    iconSet: withUsedIcons(content.iconSet ?? DEFAULT_ICON_SET, [...elements.values()]),
   }
 
   // Même validation (et mêmes réparations) qu'une story dstory.

@@ -24,7 +24,7 @@ describe('ElementNode', () => {
 
   beforeEach(() => {
     useDiagramStore.getState().reset()
-    id = useDiagramStore.getState().addElement('person', { x: 0, y: 0 })
+    id = useDiagramStore.getState().addElement('actor', 'person', { x: 0, y: 0 })
   })
 
   const label = () =>
@@ -69,8 +69,8 @@ describe('ElementNode — poignées pendant une connexion', () => {
 
   it('masque les poignées d’un acteur quand la source est un acteur', () => {
     const store = useDiagramStore.getState()
-    const source = store.addElement('person', { x: 0, y: 0 })
-    const other = store.addElement('group', { x: 200, y: 0 })
+    const source = store.addElement('actor', 'person', { x: 0, y: 0 })
+    const other = store.addElement('actor', 'group', { x: 200, y: 0 })
     store.startConnecting(source)
     const { container } = renderNode(other)
     expect(handlesOf(container)).toHaveLength(4)
@@ -79,8 +79,8 @@ describe('ElementNode — poignées pendant une connexion', () => {
 
   it('garde les poignées d’un objet, cible valide', () => {
     const store = useDiagramStore.getState()
-    const source = store.addElement('person', { x: 0, y: 0 })
-    const doc = store.addElement('document', { x: 200, y: 0 })
+    const source = store.addElement('actor', 'person', { x: 0, y: 0 })
+    const doc = store.addElement('workObject', 'document', { x: 200, y: 0 })
     store.startConnecting(source)
     const { container } = renderNode(doc)
     expect(handlesOf(container).some((h) => h.classList.contains('invisible'))).toBe(false)
@@ -88,7 +88,7 @@ describe('ElementNode — poignées pendant une connexion', () => {
 
   it('garde les poignées de la source elle-même', () => {
     const store = useDiagramStore.getState()
-    const source = store.addElement('person', { x: 0, y: 0 })
+    const source = store.addElement('actor', 'person', { x: 0, y: 0 })
     store.startConnecting(source)
     const { container } = renderNode(source)
     expect(handlesOf(container).some((h) => h.classList.contains('invisible'))).toBe(false)

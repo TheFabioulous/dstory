@@ -10,7 +10,8 @@ import {
   type Rect,
 } from '../model/factories'
 import { groupMembers } from '../model/geometry'
-import { ICONS, defaultKindOf } from '../model/icons'
+import { ICONS } from '../model/icons'
+import { DEFAULT_ICON_SET, sameIconSet, type IconSet } from '../model/iconSet'
 import {
   isActivity,
   isAnnotation,
@@ -20,6 +21,7 @@ import {
   type Bend,
   type DiagramEdge,
   type DiagramNode,
+  type ElementKind,
   type IconKey,
 } from '../model/types'
 import { emptyHistory, record, redo, undo, type History } from './history'
@@ -29,6 +31,8 @@ export type Snapshot = { nodes: DiagramNode[]; edges: DiagramEdge[] }
 type DiagramState = {
   nodes: DiagramNode[]
   edges: DiagramEdge[]
+  /** Icônes de la palette de cette story (hors historique : c'est une configuration). */
+  iconSet: IconSet
   history: History<Snapshot>
   /** État au début du drag en cours, commité au relâchement. */
   dragSnapshot: Snapshot | null
@@ -41,11 +45,14 @@ type DiagramState = {
 
   onNodesChange: OnNodesChange<DiagramNode>
   onEdgesChange: OnEdgesChange<DiagramEdge>
-  addElement: (icon: IconKey, position: XYPosition) => string
+  addElement: (kind: ElementKind, icon: IconKey, position: XYPosition) => string
   addGroup: (rect: Rect) => string
   addAnnotation: (position: XYPosition) => string
   /** Libellé d'un élément ou d'un groupe, texte d'une annotation. */
   setNodeText: (id: string, value: string) => void
+  /** Change l'icône d'un élément (son type acteur / objet ne change pas), annulable. */
+  setElementIcon: (id: string, icon: IconKey) => void
+  setIconSet: (iconSet: IconSet) => void
   connect: (sourceId: string, targetId: string) => string | null
   /** Met à jour le verbe et le numéro (la courbure est conservée). */
   updateActivity: (id: string, data: Pick<ActivityData, 'label' | 'number'>) => void
@@ -64,7 +71,7 @@ type DiagramState = {
   beginDrag: (dragged?: DiagramNode[]) => void
   endDrag: () => void
   /** Remplace tout le contenu (ouverture d'une story) ; l'historique repart de zéro. */
-  load: (content: Snapshot) => void
+  load: (content: Snapshot & { iconSet: IconSet }) => void
   undo: () => void
   redo: () => void
   reset: () => void
@@ -98,6 +105,7 @@ const sameLayout = (before: Snapshot, after: Snapshot) =>
 const initialState = () => ({
   nodes: [] as DiagramNode[],
   edges: [] as DiagramEdge[],
+  iconSet: DEFAULT_ICON_SET,
   history: emptyHistory<Snapshot>(),
   dragSnapshot: null,
   dragGroups: null,
@@ -151,10 +159,10 @@ export const useDiagramStore = create<DiagramState>()((set, get) => {
 
     onEdgesChange: (changes) => set({ edges: changes.applyTo(get().edges) }),
 
-    addElement: (icon, position) => {
+    addElement: (kind, icon, position) => {
       const id = crypto.randomUUID()
       const node = createElementNode(id, position, {
-        kind: defaultKindOf(icon),
+        kind,
         icon,
         label: ICONS[icon].label,
       })
@@ -188,6 +196,26 @@ export const useDiagramStore = create<DiagramState>()((set, get) => {
             : ({ ...node, data: { ...node.data, label: value } } as DiagramNode)
         }),
       })
+    },
+
+    setElementIcon: (id, icon) => {
+      const { nodes } = get()
+      const target = nodes.find((node) => node.id === id)
+      if (!isElement(target) || target.data.icon === icon) return
+      // Un libellé resté celui par défaut suit l'icône ; un libellé saisi est conservé.
+      const label =
+        target.data.label === ICONS[target.data.icon].label ? ICONS[icon].label : target.data.label
+      commit({
+        nodes: nodes.map((node) =>
+          node.id === id && isElement(node)
+            ? { ...node, data: { ...node.data, icon, label } }
+            : node,
+        ),
+      })
+    },
+
+    setIconSet: (iconSet) => {
+      if (!sameIconSet(iconSet, get().iconSet)) set({ iconSet })
     },
 
     connect: (sourceId, targetId) => {
@@ -281,7 +309,7 @@ export const useDiagramStore = create<DiagramState>()((set, get) => {
     undo: () => restore(undo(get().history, snapshot(get()))),
     redo: () => restore(redo(get().history, snapshot(get()))),
 
-    load: ({ nodes, edges }) => set({ ...initialState(), nodes, edges }),
+    load: ({ nodes, edges, iconSet }) => set({ ...initialState(), nodes, edges, iconSet }),
 
     reset: () => set(initialState()),
   }

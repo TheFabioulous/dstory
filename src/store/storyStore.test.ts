@@ -45,7 +45,7 @@ describe('storyStore', () => {
   it('enregistre le diagramme courant et détecte les changements', () => {
     story().init()
     expect(story().isDirty()).toBe(false)
-    diagram().addElement('person', { x: 1, y: 2 })
+    diagram().addElement('actor', 'person', { x: 1, y: 2 })
     expect(story().isDirty()).toBe(true)
     story().saveNow()
     expect(story().isDirty()).toBe(false)
@@ -56,7 +56,7 @@ describe('storyStore', () => {
   it('open enregistre la story courante puis charge l’autre avec un historique vide', () => {
     story().init()
     const firstId = story().meta!.id
-    diagram().addElement('person', { x: 0, y: 0 })
+    diagram().addElement('actor', 'person', { x: 0, y: 0 })
     story().create()
     expect(diagram().nodes).toEqual([])
     expect(story().open(firstId)).toBe(true)
@@ -100,7 +100,7 @@ describe('storyStore', () => {
 
   it('signale un échec d’enregistrement', () => {
     story().init()
-    diagram().addElement('person', { x: 0, y: 0 })
+    diagram().addElement('actor', 'person', { x: 0, y: 0 })
     storage.failWrites = true
     story().saveNow()
     expect(story().status).toBe('error')
@@ -141,7 +141,7 @@ describe('storyStore', () => {
       const downloaded: DstoryDocument[] = []
       setStoryDownloader((doc) => downloaded.push(doc))
       story().init()
-      diagram().addElement('person', { x: 1, y: 2 }) // pas encore enregistré
+      diagram().addElement('actor', 'person', { x: 1, y: 2 }) // pas encore enregistré
       expect(story().exportStory(story().meta!.id).ok).toBe(true)
       expect(downloaded).toHaveLength(1)
       expect(downloaded[0].actors).toHaveLength(1)

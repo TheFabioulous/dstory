@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { bendPoint } from '../../canvas/floating'
 import { EGON_CATALOG } from '../../model/egonIcons'
-import { EGON_ICONS, ICONS, iconsOfKind } from '../../model/icons'
+import { EGON_ICONS, ICONS } from '../../model/icons'
+import { SELECTABLE_ICONS } from '../../model/iconSet'
 import { readStoryFile } from '../storyFile'
 import { extractEgonJson, readEgon, titleFromFileName } from './egonImport'
 import { egonStory, egonSvg, egonV3Story, egonV3Svg, legacyEgonSvg } from './fixtures'
@@ -160,10 +161,22 @@ describe('import egon', () => {
     expect(Object.values(EGON_CATALOG).every((icon) => !!icon.Icon)).toBe(true)
   })
 
-  it('n’expose pas les icônes génériques dans la palette', () => {
-    const palette = [...iconsOfKind('actor'), ...iconsOfKind('workObject')].map((icon) => icon.key)
-    expect(palette).not.toContain('book')
-    expect(iconsOfKind('actor').map((icon) => icon.key)).not.toContain('otherActor')
-    expect(iconsOfKind('workObject').map((icon) => icon.key)).not.toContain('otherObject')
+  it('ne propose pas les icônes génériques dans les jeux d’icônes', () => {
+    expect(SELECTABLE_ICONS).not.toContain('otherActor')
+    expect(SELECTABLE_ICONS).not.toContain('otherObject')
+    expect(SELECTABLE_ICONS).toHaveLength(126) // les 125 d'egon + « Données »
+  })
+
+  it('reprend le jeu d’icônes egon, complété des icônes utilisées', () => {
+    const result = readEgon('commande.egn.svg', egonV3Svg())
+    if (!result.ok) throw new Error(result.error)
+    // Jeu egon : Person en acteur, Book en objet ; Book sert aussi d'acteur (déjà dans le jeu).
+    expect(result.document.iconSet?.actors).toEqual(['person', 'group'])
+    expect(result.document.iconSet?.workObjects).toEqual(['book', 'document', 'call'])
+  })
+
+  it('sans jeu egon, part du jeu par défaut', () => {
+    const { document } = convert()
+    expect(document.iconSet?.actors).toEqual(['person', 'group', 'system', 'book'])
   })
 })

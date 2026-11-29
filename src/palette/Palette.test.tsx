@@ -1,23 +1,48 @@
-import { fireEvent, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, screen, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ICON_DRAG_MIME, ICONS } from '../model/icons'
+import { DEFAULT_ICON_SET } from '../model/iconSet'
+import { useDiagramStore } from '../store/diagramStore'
 import { renderApp } from '../test/render'
 import { Palette } from './Palette'
 
 describe('Palette', () => {
-  it('affiche toutes les icônes', () => {
+  beforeEach(() => useDiagramStore.getState().reset())
+
+  it('affiche le jeu d’icônes de la story', () => {
     renderApp(<Palette />)
-    for (const icon of Object.values(ICONS).filter((icon) => !icon.hidden)) {
-      expect(screen.getByRole('button', { name: icon.label })).toBeInTheDocument()
+    for (const icon of [...DEFAULT_ICON_SET.actors, ...DEFAULT_ICON_SET.workObjects]) {
+      expect(screen.getByRole('button', { name: ICONS[icon].label })).toBeInTheDocument()
     }
+    expect(screen.queryByRole('button', { name: 'Livre' })).not.toBeInTheDocument()
   })
 
-  it('expose la clé d’icône dans le dataTransfer', () => {
+  it('suit les changements du jeu d’icônes', () => {
+    renderApp(<Palette />)
+    act(() => useDiagramStore.getState().setIconSet({ actors: ['book'], workObjects: ['euro'] }))
+    expect(screen.getByRole('button', { name: 'Livre' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Personne' })).not.toBeInTheDocument()
+  })
+
+  it('expose le type et la clé d’icône dans le dataTransfer', () => {
     renderApp(<Palette />)
     const setData = vi.fn()
     fireEvent.dragStart(screen.getByRole('button', { name: 'Groupe' }), {
       dataTransfer: { setData, effectAllowed: 'none' },
     })
-    expect(setData).toHaveBeenCalledWith(ICON_DRAG_MIME, 'group')
+    expect(setData).toHaveBeenCalledWith(ICON_DRAG_MIME, 'actor:group')
+  })
+
+  it('configure le jeu d’icônes dans une modale', async () => {
+    renderApp(<Palette />)
+    fireEvent.click(screen.getByRole('button', { name: 'Configurer les icônes' }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Rechercher une icône' }), {
+      target: { value: 'book' },
+    })
+    const row = within(dialog).getByRole('radiogroup', { name: 'Place de l’icône Livre' })
+    fireEvent.click(within(row).getByLabelText('Acteur'))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Appliquer' }))
+    expect(useDiagramStore.getState().iconSet.actors).toEqual(['person', 'group', 'system', 'book'])
   })
 })

@@ -76,8 +76,8 @@ export const setStoryRepository = (next: StoryRepository) => {
 const contentKey = (doc: DstoryDocument) => JSON.stringify({ ...doc, updatedAt: '' })
 
 const currentDocument = (meta: DocumentMeta, updatedAt = meta.updatedAt) => {
-  const { nodes, edges } = useDiagramStore.getState()
-  return toDocument({ ...meta, updatedAt }, nodes, edges)
+  const { nodes, edges, iconSet } = useDiagramStore.getState()
+  return toDocument({ ...meta, updatedAt }, nodes, edges, iconSet)
 }
 
 export const useStoryStore = create<StoryState>()((set, get) => {

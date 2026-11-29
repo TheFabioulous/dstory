@@ -10,6 +10,7 @@ import {
 } from '../model/factories'
 import { nodeRect } from '../model/geometry'
 import { ICONS } from '../model/icons'
+import { DEFAULT_ICON_SET, normalizeIconSet, withUsedIcons, type IconSet } from '../model/iconSet'
 import {
   isActivity,
   isAnnotation,
@@ -37,6 +38,11 @@ const elementSchema = z.object({
   label: z.string(),
   x: z.number(),
   y: z.number(),
+})
+
+const iconSetSchema = z.object({
+  actors: z.array(z.enum(iconKeys)),
+  workObjects: z.array(z.enum(iconKeys)),
 })
 
 const activitySchema = z.object({
@@ -87,6 +93,8 @@ export const documentSchema = z
     groups: z.array(groupSchema).default([]),
     annotations: z.array(annotationSchema).default([]),
     associations: z.array(associationSchema).default([]),
+    /** Palette de la story ; absente des stories plus anciennes (déduite au chargement). */
+    iconSet: iconSetSchema.optional(),
   })
   .superRefine((doc, ctx) => {
     const ids = new Set<string>()
@@ -197,7 +205,10 @@ export function parseDocument(raw: unknown): ParseResult {
   }
   const { doc: repaired, repairs } = removeActorToActor(doc)
   const result = documentSchema.safeParse(repaired)
-  if (result.success) return { ok: true, document: result.data, repairs }
+  if (result.success) {
+    const document = { ...result.data, iconSet: iconSetOf(result.data) }
+    return { ok: true, document, repairs }
+  }
   const issue = result.error.issues[0]
   const where = issue.path.length ? ` (${issue.path.join('.')})` : ''
   return { ok: false, error: `Document invalide${where} : ${issue.message}` }
@@ -248,13 +259,16 @@ export function toDocument(
   meta: DocumentMeta,
   nodes: DiagramNode[],
   edges: DiagramEdge[],
+  iconSet?: IconSet,
 ): DstoryDocument {
+  const actors = nodes.filter(isKind('actor')).map(toElement)
+  const workObjects = nodes.filter(isKind('workObject')).map(toElement)
   return {
     format: DOCUMENT_FORMAT,
     version: DOCUMENT_VERSION,
     ...meta,
-    actors: nodes.filter(isKind('actor')).map(toElement),
-    workObjects: nodes.filter(isKind('workObject')).map(toElement),
+    actors,
+    workObjects,
     activities: edges.filter(isActivity).map((edge) => ({
       id: edge.id,
       from: edge.source,
@@ -276,11 +290,31 @@ export function toDocument(
     associations: edges
       .filter(isAssociation)
       .map((edge) => ({ id: edge.id, from: edge.source, to: edge.target })),
+    iconSet: iconSet ? normalizeIconSet(iconSet) : iconSetOf({ actors, workObjects }),
   }
 }
 
-export function fromDocument(doc: DstoryDocument): { nodes: DiagramNode[]; edges: DiagramEdge[] } {
+/**
+ * Jeu d'icônes d'une story : celui enregistré (dédoublonné), sinon le jeu par défaut complété
+ * des icônes qu'elle utilise.
+ */
+export function iconSetOf(
+  doc: Pick<DstoryDocument, 'actors' | 'workObjects' | 'iconSet'>,
+): IconSet {
+  if (doc.iconSet) return normalizeIconSet(doc.iconSet)
+  return withUsedIcons(DEFAULT_ICON_SET, [
+    ...doc.actors.map(({ icon }) => ({ kind: 'actor' as const, icon })),
+    ...doc.workObjects.map(({ icon }) => ({ kind: 'workObject' as const, icon })),
+  ])
+}
+
+export function fromDocument(doc: DstoryDocument): {
+  nodes: DiagramNode[]
+  edges: DiagramEdge[]
+  iconSet: IconSet
+} {
   return {
+    iconSet: iconSetOf(doc),
     nodes: fromDocumentNodes(doc),
     edges: [
       ...doc.activities.map((a) =>
