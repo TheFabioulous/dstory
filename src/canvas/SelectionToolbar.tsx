@@ -12,6 +12,7 @@ import {
   SquareDashed,
   type LucideIcon,
 } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
 import {
   alignRects,
@@ -28,12 +29,13 @@ import { ColorButton } from './ColorButton'
 /** Bouton « Encadrer » : crée un cadre de groupe ajusté autour des nœuds donnés. */
 export function FrameSelectionButton({ ids }: { ids: string[] }) {
   const addGroupAround = useDiagramStore((state) => state.addGroupAround)
+  const { t } = useTranslation()
   return (
-    <Tooltip label="Encadrer dans un groupe">
+    <Tooltip label={t('canvas.frameSelection')}>
       <ActionIcon
         variant="default"
         size="md"
-        aria-label="Encadrer dans un groupe"
+        aria-label={t('canvas.frameSelection')}
         onClick={() => addGroupAround(ids)}
       >
         <SquareDashed size={16} />
@@ -42,18 +44,19 @@ export function FrameSelectionButton({ ids }: { ids: string[] }) {
   )
 }
 
-const ALIGNMENTS: { mode: AlignMode; label: string; Icon: LucideIcon }[] = [
-  { mode: 'left', label: 'Aligner à gauche', Icon: AlignStartVertical },
-  { mode: 'center', label: 'Centrer horizontalement', Icon: AlignCenterVertical },
-  { mode: 'right', label: 'Aligner à droite', Icon: AlignEndVertical },
-  { mode: 'top', label: 'Aligner en haut', Icon: AlignStartHorizontal },
-  { mode: 'middle', label: 'Centrer verticalement', Icon: AlignCenterHorizontal },
-  { mode: 'bottom', label: 'Aligner en bas', Icon: AlignEndHorizontal },
+const ALIGNMENTS: { mode: AlignMode; Icon: LucideIcon }[] = [
+  { mode: 'left', Icon: AlignStartVertical },
+  { mode: 'center', Icon: AlignCenterVertical },
+  { mode: 'right', Icon: AlignEndVertical },
+  { mode: 'top', Icon: AlignStartHorizontal },
+  { mode: 'middle', Icon: AlignCenterHorizontal },
+  { mode: 'bottom', Icon: AlignEndHorizontal },
 ]
 
 /** Menu « Aligner » : alignement sur la boîte englobante, répartition à partir de 3 nœuds. */
 function AlignMenu({ ids }: { ids: string[] }) {
   const moveNodes = useDiagramStore((state) => state.moveNodes)
+  const { t } = useTranslation()
 
   const apply = (compute: (rects: ReturnType<typeof nodeRect>[]) => Delta[]) => {
     const wanted = new Set(ids)
@@ -65,38 +68,38 @@ function AlignMenu({ ids }: { ids: string[] }) {
   return (
     <Menu position="bottom" withinPortal shadow="md">
       <Menu.Target>
-        <Tooltip label="Aligner / répartir">
-          <ActionIcon variant="default" size="md" aria-label="Aligner / répartir">
+        <Tooltip label={t('align.menu')}>
+          <ActionIcon variant="default" size="md" aria-label={t('align.menu')}>
             <AlignStartVertical size={16} />
           </ActionIcon>
         </Tooltip>
       </Menu.Target>
       <Menu.Dropdown>
-        <Menu.Label>Aligner</Menu.Label>
-        {ALIGNMENTS.map(({ mode, label, Icon }) => (
+        <Menu.Label>{t('align.align')}</Menu.Label>
+        {ALIGNMENTS.map(({ mode, Icon }) => (
           <Menu.Item
             key={mode}
             leftSection={<Icon size={16} />}
             onClick={() => apply((rects) => alignRects(rects, mode))}
           >
-            {label}
+            {t(`align.${mode}`)}
           </Menu.Item>
         ))}
         <Menu.Divider />
-        <Menu.Label>Répartir (3 éléments ou plus)</Menu.Label>
+        <Menu.Label>{t('align.distribute')}</Menu.Label>
         <Menu.Item
           leftSection={<AlignHorizontalSpaceAround size={16} />}
           disabled={ids.length < 3}
           onClick={() => apply((rects) => distributeRects(rects, 'horizontal'))}
         >
-          Répartir horizontalement
+          {t('align.horizontal')}
         </Menu.Item>
         <Menu.Item
           leftSection={<AlignVerticalSpaceAround size={16} />}
           disabled={ids.length < 3}
           onClick={() => apply((rects) => distributeRects(rects, 'vertical'))}
         >
-          Répartir verticalement
+          {t('align.vertical')}
         </Menu.Item>
       </Menu.Dropdown>
     </Menu>

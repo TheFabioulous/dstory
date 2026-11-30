@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { fr } from 'zod/locales'
+import i18n from '../i18n'
 import { linkKind } from '../model/activities'
 import {
   createActivityEdge,
@@ -24,9 +24,6 @@ import {
   type ElementKind,
   type IconKey,
 } from '../model/types'
-
-// Messages de validation en français (affichés à l'utilisateur pour un document illisible).
-z.config(fr())
 
 export const DOCUMENT_FORMAT = 'dstory'
 export const DOCUMENT_VERSION = 1
@@ -111,7 +108,11 @@ export const documentSchema = z
     ]
     all.forEach((item) => {
       if (ids.has(item.id)) {
-        ctx.addIssue({ code: 'custom', path: ['id'], message: `id en double « ${item.id} »` })
+        ctx.addIssue({
+          code: 'custom',
+          path: ['id'],
+          message: i18n.t('errors.duplicateId', { id: item.id }),
+        })
       }
       ids.add(item.id)
     })
@@ -129,18 +130,14 @@ export const documentSchema = z
           ctx.addIssue({
             code: 'custom',
             path: [list, i],
-            message: 'liaison vers un élément inexistant',
+            message: i18n.t('errors.danglingLink'),
           })
         } else if (linkKind(source, target) !== expected) {
           ctx.addIssue({ code: 'custom', path: [list, i], message })
         }
       })
-    checkLinks('activities', 'activity', 'une activité doit relier un acteur et un objet')
-    checkLinks(
-      'associations',
-      'association',
-      'une association doit relier une annotation à un élément ou un groupe',
-    )
+    checkLinks('activities', 'activity', i18n.t('errors.activityEnds'))
+    checkLinks('associations', 'association', i18n.t('errors.associationEnds'))
   })
 
 export type DstoryDocument = z.infer<typeof documentSchema>
@@ -180,11 +177,7 @@ function removeActorToActor(doc: Record<string, unknown>) {
   if (removed === 0) return { doc, repairs: [] }
   return {
     doc: { ...doc, activities },
-    repairs: [
-      removed === 1
-        ? '1 liaison acteur → acteur retirée (une activité doit passer par un objet).'
-        : `${removed} liaisons acteur → acteur retirées (une activité doit passer par un objet).`,
-    ],
+    repairs: [i18n.t('repairs.actorToActor', { count: removed })],
   }
 }
 
@@ -194,16 +187,17 @@ export function parseDocument(raw: unknown): ParseResult {
     raw === null ||
     (raw as { format?: unknown }).format !== DOCUMENT_FORMAT
   ) {
-    return { ok: false, error: 'Ce n’est pas un document DStory.' }
+    return { ok: false, error: i18n.t('errors.notDstory') }
   }
   let doc = raw as Record<string, unknown>
   const version = doc.version
   if (typeof version !== 'number' || !Number.isInteger(version) || version > DOCUMENT_VERSION) {
-    return { ok: false, error: `Version de document non supportée (${String(version)}).` }
+    return { ok: false, error: i18n.t('errors.unsupportedVersion', { version: String(version) }) }
   }
   for (let v = version; v < DOCUMENT_VERSION; v++) {
     const migrate = migrations[v]
-    if (!migrate) return { ok: false, error: `Version de document non supportée (${v}).` }
+    if (!migrate)
+      return { ok: false, error: i18n.t('errors.unsupportedVersion', { version: String(v) }) }
     doc = migrate(doc)
   }
   const { doc: repaired, repairs } = removeActorToActor(doc)
@@ -214,7 +208,7 @@ export function parseDocument(raw: unknown): ParseResult {
   }
   const issue = result.error.issues[0]
   const where = issue.path.length ? ` (${issue.path.join('.')})` : ''
-  return { ok: false, error: `Document invalide${where} : ${issue.message}` }
+  return { ok: false, error: i18n.t('errors.invalidDocument', { where, message: issue.message }) }
 }
 
 // Le type vient de la liste (actors / workObjects), pas de l'icône.
@@ -335,7 +329,10 @@ export function fromDocument(doc: DstoryDocument): {
   }
 }
 
-export function emptyDocument(title = 'Sans titre', now = new Date()): DstoryDocument {
+export function emptyDocument(
+  title = i18n.t('defaults.untitled'),
+  now = new Date(),
+): DstoryDocument {
   const iso = now.toISOString()
   return toDocument({ id: crypto.randomUUID(), title, createdAt: iso, updatedAt: iso }, [], [])
 }

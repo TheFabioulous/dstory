@@ -5,12 +5,16 @@ import { useDiagramStore } from '../store/diagramStore'
 import { useReplayStore } from '../store/replayStore'
 import { NodeHandles } from './NodeHandles'
 import { useInlineEdit } from './useInlineEdit'
+import { useTranslation } from 'react-i18next'
 
 /** Note libre, reliable (trait pointillé) à un élément ou un groupe. */
 export function AnnotationNode({ id, data, selected }: NodeProps<DiagramAnnotation>) {
+  const { t } = useTranslation()
   const setNodeText = useDiagramStore((state) => state.setNodeText)
   const replaying = useReplayStore((state) => state.active)
-  const edit = useInlineEdit(data.text, (value) => setNodeText(id, value.trim() || 'Note'))
+  const edit = useInlineEdit(data.text, (value) =>
+    setNodeText(id, value.trim() || t('defaults.note')),
+  )
 
   return (
     <div
@@ -27,7 +31,7 @@ export function AnnotationNode({ id, data, selected }: NodeProps<DiagramAnnotati
           autosize
           minRows={2}
           autoFocus
-          aria-label="Texte de l’annotation"
+          aria-label={t('canvas.annotationText')}
           value={edit.draft}
           onChange={(event) => edit.setDraft(event.currentTarget.value)}
           onBlur={() => edit.finish(true)}

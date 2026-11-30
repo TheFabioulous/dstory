@@ -7,14 +7,18 @@ import { useDiagramStore } from '../store/diagramStore'
 import { useReplayStore } from '../store/replayStore'
 import { ColorButton } from './ColorButton'
 import { useInlineEdit } from './useInlineEdit'
+import { useTranslation } from 'react-i18next'
 
 /** Cadre nommé, derrière les éléments ; le déplacer emmène son contenu (cf. diagramStore). */
 export function GroupNode({ id, data, selected }: NodeProps<DiagramGroup>) {
+  const { t } = useTranslation()
   const setNodeText = useDiagramStore((state) => state.setNodeText)
   const beginDrag = useDiagramStore((state) => state.beginDrag)
   const endDrag = useDiagramStore((state) => state.endDrag)
   const replaying = useReplayStore((state) => state.active)
-  const edit = useInlineEdit(data.label, (value) => setNodeText(id, value.trim() || 'Groupe'))
+  const edit = useInlineEdit(data.label, (value) =>
+    setNodeText(id, value.trim() || t('defaults.group')),
+  )
   // Plusieurs nœuds sélectionnés : c'est la barre de la sélection qui s'affiche (SelectionToolbar).
   const soleSelection = useDiagramStore(
     (state) => state.nodes.filter((node) => node.selected).length <= 1,
@@ -49,7 +53,7 @@ export function GroupNode({ id, data, selected }: NodeProps<DiagramGroup>) {
           <TextInput
             size="xs"
             autoFocus
-            aria-label="Nom du groupe"
+            aria-label={t('canvas.groupName')}
             value={edit.draft}
             onChange={(event) => edit.setDraft(event.currentTarget.value)}
             onFocus={(event) => event.currentTarget.select()}

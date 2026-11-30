@@ -11,7 +11,8 @@ import {
 } from '../model/factories'
 import { frameAround, groupMembers, nodeRect, snapPoint } from '../model/geometry'
 import type { ColorKey } from '../model/colors'
-import { ICONS } from '../model/icons'
+import i18n from '../i18n'
+import { iconLabel, iconLabels } from '../model/icons'
 import { DEFAULT_ICON_SET, sameIconSet, withUsedIcons, type IconSet } from '../model/iconSet'
 import type { DstoryDocument } from '../persistence/document'
 import {
@@ -252,7 +253,7 @@ export const useDiagramStore = create<DiagramState>()((set, get) => {
       const node = createElementNode(id, position, {
         kind,
         icon,
-        label: ICONS[icon].label,
+        label: iconLabel(icon),
       })
       commit({ nodes: [...get().nodes, node] })
       return id
@@ -260,7 +261,7 @@ export const useDiagramStore = create<DiagramState>()((set, get) => {
 
     addGroup: (rect) => {
       const id = crypto.randomUUID()
-      commit({ nodes: [...get().nodes, createGroupNode(id, rect, 'Groupe')] })
+      commit({ nodes: [...get().nodes, createGroupNode(id, rect, i18n.t('defaults.group'))] })
       return id
     },
 
@@ -270,14 +271,16 @@ export const useDiagramStore = create<DiagramState>()((set, get) => {
       const rect = frameAround(nodes.filter((node) => wanted.has(node.id)).map(nodeRect))
       if (!rect) return null
       const id = crypto.randomUUID()
-      const group = { ...createGroupNode(id, rect, 'Groupe'), selected: true }
+      const group = { ...createGroupNode(id, rect, i18n.t('defaults.group')), selected: true }
       commit({ nodes: [group, ...nodes.map((node) => ({ ...node, selected: false }))] })
       return id
     },
 
     addAnnotation: (position) => {
       const id = crypto.randomUUID()
-      commit({ nodes: [...get().nodes, createAnnotationNode(id, position, 'Note')] })
+      commit({
+        nodes: [...get().nodes, createAnnotationNode(id, position, i18n.t('defaults.note'))],
+      })
       return id
     },
 
@@ -303,7 +306,10 @@ export const useDiagramStore = create<DiagramState>()((set, get) => {
       if (!isElement(target) || target.data.icon === icon) return
       // Un libellé resté celui par défaut suit l'icône ; un libellé saisi est conservé.
       const label =
-        target.data.label === ICONS[target.data.icon].label ? ICONS[icon].label : target.data.label
+        // (libellé par défaut dans n'importe quelle langue : il passe à la langue courante)
+        iconLabels(target.data.icon).includes(target.data.label)
+          ? iconLabel(icon)
+          : target.data.label
       commit({
         nodes: nodes.map((node) =>
           node.id === id && isElement(node)
@@ -443,7 +449,7 @@ export const useDiagramStore = create<DiagramState>()((set, get) => {
       if (!isElement(source) || source.data.kind === kind) return null
       const id = crypto.randomUUID()
       const edgeId = crypto.randomUUID()
-      const node = createElementNode(id, position, { kind, icon, label: ICONS[icon].label })
+      const node = createElementNode(id, position, { kind, icon, label: iconLabel(icon) })
       const edge = createActivityEdge(edgeId, sourceId, id, {
         label: '',
         number: numberFor(source, edges),

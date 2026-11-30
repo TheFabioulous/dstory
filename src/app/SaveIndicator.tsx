@@ -1,18 +1,20 @@
 import { Loader, Text, Tooltip } from '@mantine/core'
 import { Check, TriangleAlert } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { useStoryStore } from '../store/storyStore'
 
 /** État de l'enregistrement ; sur un écran étroit, seule l'icône reste visible. */
 export function SaveIndicator() {
   const status = useStoryStore((state) => state.status)
   const error = useStoryStore((state) => state.error)
+  const { t } = useTranslation()
 
   if (status === 'pending') {
     return (
       <div className="flex items-center gap-1 text-gray-500 dark:text-gray-400" role="status">
         <Loader size={12} color="gray" />
         <Text size="xs" className="max-lg:sr-only">
-          Enregistrement…
+          {t('toolbar.saving')}
         </Text>
       </div>
     )
@@ -24,7 +26,7 @@ export function SaveIndicator() {
         <div className="flex items-center gap-1 text-red-600 dark:text-red-400" role="status">
           <TriangleAlert size={14} />
           <Text size="xs" className="max-lg:sr-only">
-            Échec de l’enregistrement
+            {t('toolbar.saveFailed')}
           </Text>
         </div>
       </Tooltip>
@@ -35,7 +37,7 @@ export function SaveIndicator() {
     <div className="flex items-center gap-1 text-gray-500 dark:text-gray-400" role="status">
       <Check size={14} />
       <Text size="xs" className="max-lg:sr-only">
-        Enregistré
+        {t('toolbar.saved')}
       </Text>
     </div>
   )

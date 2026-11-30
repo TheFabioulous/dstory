@@ -1,3 +1,4 @@
+import i18n from '../i18n'
 import { parseDocument, type DstoryDocument, type ParseResult } from './document'
 import { isEgonFileName, looksLikeEgon, readEgon } from './egon/egonImport'
 
@@ -26,7 +27,7 @@ export async function readStoryFile(file: File): Promise<ParseResult> {
   if (file.size > MAX_STORY_FILE_SIZE) {
     return {
       ok: false,
-      error: 'Fichier trop volumineux pour être une story DStory (5 Mo maximum).',
+      error: i18n.t('errors.tooLarge'),
     }
   }
   const text = await file.text()
@@ -36,7 +37,7 @@ export async function readStoryFile(file: File): Promise<ParseResult> {
   try {
     json = JSON.parse(text)
   } catch {
-    return { ok: false, error: 'Fichier illisible : JSON invalide.' }
+    return { ok: false, error: i18n.t('errors.invalidJson') }
   }
   if (!(json as { format?: unknown })?.format && looksLikeEgon(json))
     return readEgon(file.name, text)

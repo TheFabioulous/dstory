@@ -1,6 +1,7 @@
 import { Text, TextInput, UnstyledButton } from '@mantine/core'
 import { Pencil } from 'lucide-react'
 import { useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useStoryStore } from '../store/storyStore'
 
 export function StoryTitle() {
@@ -9,6 +10,7 @@ export function StoryTitle() {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
   const settled = useRef(false)
+  const { t } = useTranslation()
 
   if (!meta) return null
 
@@ -29,7 +31,7 @@ export function StoryTitle() {
     <TextInput
       size="xs"
       autoFocus
-      aria-label="Titre de la story"
+      aria-label={t('toolbar.storyTitle')}
       value={draft}
       onChange={(event) => setDraft(event.currentTarget.value)}
       onFocus={(event) => event.currentTarget.select()}
@@ -43,7 +45,7 @@ export function StoryTitle() {
   ) : (
     <UnstyledButton
       onClick={start}
-      aria-label="Renommer la story"
+      aria-label={t('toolbar.renameStory')}
       className="group flex max-w-72 min-w-24 items-center gap-1.5 rounded px-1 hover:bg-gray-100 dark:hover:bg-neutral-800"
     >
       <Text className="truncate font-medium">{meta.title}</Text>

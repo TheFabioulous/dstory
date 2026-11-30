@@ -1,7 +1,8 @@
 import { ActionIcon, SimpleGrid, Text, Tooltip } from '@mantine/core'
 import { Plus, type LucideIcon } from 'lucide-react'
 import { useState, type DragEvent } from 'react'
-import { ICON_DRAG_MIME, ICONS, TOOLS, iconDragData } from '../model/icons'
+import { useTranslation } from 'react-i18next'
+import { ICON_DRAG_MIME, ICONS, TOOLS, iconDragData, iconLabel, toolLabel } from '../model/icons'
 import type { ElementKind, IconKey } from '../model/types'
 import { useDiagramStore } from '../store/diagramStore'
 import { useReplayStore } from '../store/replayStore'
@@ -22,7 +23,7 @@ type PaletteEntry = {
 const iconEntries = (kind: ElementKind, keys: IconKey[]): PaletteEntry[] =>
   keys.map((key) => ({
     data: iconDragData(kind, key),
-    label: ICONS[key].label,
+    label: iconLabel(key),
     Icon: ICONS[key].Icon,
   }))
 
@@ -55,31 +56,36 @@ function PaletteItem({ item }: { item: PaletteEntry }) {
 
 export function Palette() {
   const iconSet = useDiagramStore((state) => state.iconSet)
+  const { t } = useTranslation()
   const replaying = useReplayStore((state) => state.active)
   const [configuring, setConfiguring] = useState(false)
   const drawingFrame = useDiagramStore((state) => state.drawingFrame)
   const startDrawingFrame = useDiagramStore((state) => state.startDrawingFrame)
   const cancelDrawingFrame = useDiagramStore((state) => state.cancelDrawingFrame)
-  const toolEntries: PaletteEntry[] = TOOLS.map(({ key, label, Icon }) =>
+  const toolEntries: PaletteEntry[] = TOOLS.map(({ key, Icon }) =>
     key === 'tool:group'
       ? {
           data: key,
-          label: `${label} — cliquer puis tracer la zone`,
+          label: t('palette.drawFrameHint', { label: toolLabel(key) }),
           Icon,
           active: drawingFrame,
           onClick: drawingFrame ? cancelDrawingFrame : startDrawingFrame,
         }
-      : { data: key, label, Icon },
+      : { data: key, label: toolLabel(key), Icon },
   )
   // `add` : libellé du « + » qui ouvre le choix des icônes de la catégorie.
   const sections = [
-    { title: 'Acteurs', items: iconEntries('actor', iconSet.actors), add: 'Ajouter des acteurs' },
     {
-      title: 'Objets du travail',
-      items: iconEntries('workObject', iconSet.workObjects),
-      add: 'Ajouter des objets du travail',
+      title: t('palette.actors'),
+      items: iconEntries('actor', iconSet.actors),
+      add: t('palette.addActors'),
     },
-    { title: 'Contexte', items: toolEntries, add: null },
+    {
+      title: t('palette.workObjects'),
+      items: iconEntries('workObject', iconSet.workObjects),
+      add: t('palette.addWorkObjects'),
+    },
+    { title: t('palette.context'), items: toolEntries, add: null },
   ]
 
   return (

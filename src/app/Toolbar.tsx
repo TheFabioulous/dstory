@@ -21,6 +21,8 @@ import {
   ZoomOut,
   type LucideIcon,
 } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { LanguageMenu } from './LanguageMenu'
 import { Logo } from './Logo'
 import { useDiagramStore } from '../store/diagramStore'
 import { useDisclosure } from '@mantine/hooks'
@@ -73,12 +75,13 @@ export function Toolbar({ onOpenStories }: { onOpenStories: () => void }) {
   const colorScheme = useComputedColorScheme('light')
   const snapToGrid = usePreferencesStore((state) => state.snapToGrid)
   const toggleSnapToGrid = usePreferencesStore((state) => state.toggleSnapToGrid)
+  const { t } = useTranslation()
 
   return (
     <div className="flex h-full items-center justify-between px-4">
       {/* Conteneur : le fil d'Ariane s'adapte à la place que lui laisse la barre d'outils. */}
       <div className="@container flex min-w-0 flex-1 items-center gap-2">
-        <Tool label="Stories" icon={FolderOpen} onClick={onOpenStories} />
+        <Tool label={t('toolbar.stories')} icon={FolderOpen} onClick={onOpenStories} />
         <Logo />
         <Text className="text-gray-400 dark:text-gray-500">/</Text>
         <StoryFolder onOpen={onOpenStories} />
@@ -87,44 +90,55 @@ export function Toolbar({ onOpenStories }: { onOpenStories: () => void }) {
       </div>
       <div className="flex items-center gap-1">
         {replay.active ? (
-          <Tool label="Quitter le replay" icon={Square} onClick={stopReplay} />
+          <Tool label={t('toolbar.quitReplay')} icon={Square} onClick={stopReplay} />
         ) : (
           <Tool
-            label={replay.count ? 'Replay de la story' : 'Replay : aucune activité numérotée'}
+            label={replay.count ? t('toolbar.replay') : t('toolbar.replayUnavailable')}
             icon={Play}
             onClick={() => startReplay(replay.count)}
             disabled={replay.count === 0}
           />
         )}
         <Tool
-          label="Exporter en image"
+          label={t('toolbar.exportImage')}
           icon={ImageDown}
           onClick={imageModal.open}
           disabled={isEmpty || replay.active}
         />
         <div className="mx-2 h-6 w-px bg-gray-300 dark:bg-gray-600" />
-        <Tool label="Annuler" icon={Undo2} onClick={undo} disabled={!canUndo || replay.active} />
-        <Tool label="Rétablir" icon={Redo2} onClick={redo} disabled={!canRedo || replay.active} />
-        <div className="mx-2 h-6 w-px bg-gray-300 dark:bg-gray-600" />
-        <Tool label="Zoom arrière" icon={ZoomOut} onClick={() => zoomOut()} />
-        <Tool label="Zoom avant" icon={ZoomIn} onClick={() => zoomIn()} />
         <Tool
-          label="Tout afficher"
+          label={t('toolbar.undo')}
+          icon={Undo2}
+          onClick={undo}
+          disabled={!canUndo || replay.active}
+        />
+        <Tool
+          label={t('toolbar.redo')}
+          icon={Redo2}
+          onClick={redo}
+          disabled={!canRedo || replay.active}
+        />
+        <div className="mx-2 h-6 w-px bg-gray-300 dark:bg-gray-600" />
+        <Tool label={t('toolbar.zoomOut')} icon={ZoomOut} onClick={() => zoomOut()} />
+        <Tool label={t('toolbar.zoomIn')} icon={ZoomIn} onClick={() => zoomIn()} />
+        <Tool
+          label={t('toolbar.fitView')}
           icon={Maximize}
           onClick={() => fitView({ padding: '15%', maxZoom: 1.5, duration: 200 })}
         />
         <Tool
-          label={snapToGrid ? 'Grille magnétique : activée' : 'Grille magnétique'}
+          label={snapToGrid ? t('toolbar.snapGridOn') : t('toolbar.snapGrid')}
           icon={Grid3x3}
           active={snapToGrid}
           onClick={toggleSnapToGrid}
         />
         <div className="mx-2 h-6 w-px bg-gray-300 dark:bg-gray-600" />
         <Tool
-          label={colorScheme === 'dark' ? 'Thème clair' : 'Thème sombre'}
+          label={colorScheme === 'dark' ? t('toolbar.lightTheme') : t('toolbar.darkTheme')}
           icon={colorScheme === 'dark' ? Sun : Moon}
           onClick={() => setColorScheme(colorScheme === 'dark' ? 'light' : 'dark')}
         />
+        <LanguageMenu />
       </div>
       <ImageExportModal opened={imageOpened} onClose={imageModal.close} />
     </div>

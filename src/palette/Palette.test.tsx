@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ICON_DRAG_MIME, ICONS } from '../model/icons'
+import { ICON_DRAG_MIME, iconLabel } from '../model/icons'
 import { DEFAULT_ICON_SET } from '../model/iconSet'
 import { useDiagramStore } from '../store/diagramStore'
 import { renderApp } from '../test/render'
@@ -12,7 +12,7 @@ describe('Palette', () => {
   it('affiche le jeu d’icônes de la story', () => {
     renderApp(<Palette />)
     for (const icon of [...DEFAULT_ICON_SET.actors, ...DEFAULT_ICON_SET.workObjects]) {
-      expect(screen.getByRole('button', { name: ICONS[icon].label })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: iconLabel(icon) })).toBeInTheDocument()
     }
     expect(screen.queryByRole('button', { name: 'Livre' })).not.toBeInTheDocument()
   })

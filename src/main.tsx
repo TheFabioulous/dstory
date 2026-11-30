@@ -1,6 +1,8 @@
 import { MantineProvider } from '@mantine/core'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+// Traductions d'abord : les messages et libellés par défaut en dépendent.
+import './i18n'
 import './index.css'
 import App from './App.tsx'
 import { useStoryStore } from './store/storyStore'

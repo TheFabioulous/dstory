@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import i18n from '../i18n'
 import {
   emptyDocument,
   fromDocument,
@@ -97,7 +98,11 @@ const currentDocument = (meta: DocumentMeta, updatedAt = meta.updatedAt) => {
 }
 
 export const useStoryStore = create<StoryState>()((set, get) => {
-  const apply = (doc: DstoryDocument, repairs: string[] = [], noticeTitle = 'Story corrigée') => {
+  const apply = (
+    doc: DstoryDocument,
+    repairs: string[] = [],
+    noticeTitle = i18n.t('notices.repaired'),
+  ) => {
     set({ applying: true })
     useDiagramStore.getState().load(fromDocument(doc))
     const { id, title, createdAt, updatedAt } = doc
@@ -113,7 +118,12 @@ export const useStoryStore = create<StoryState>()((set, get) => {
     if (repairs.length > 0) {
       // La version réparée remplace aussitôt l'ancienne dans le stockage.
       repository.saveStory(doc)
-      set({ notice: { title: noticeTitle, message: `« ${title} » : ${repairs.join(' ')}` } })
+      set({
+        notice: {
+          title: noticeTitle,
+          message: i18n.t('notices.message', { title, details: repairs.join(' ') }),
+        },
+      })
     }
     get().refresh()
   }
@@ -174,7 +184,7 @@ export const useStoryStore = create<StoryState>()((set, get) => {
     },
 
     rename: (id, title) => {
-      const name = title.trim() || 'Sans titre'
+      const name = title.trim() || i18n.t('defaults.untitled')
       const { meta } = get()
       if (meta?.id === id) {
         if (meta.title !== name) set({ meta: { ...meta, title: name } })
@@ -221,7 +231,7 @@ export const useStoryStore = create<StoryState>()((set, get) => {
       get().importReplace(
         parsed.document,
         parsed.repairs,
-        parsed.origin === 'egon' ? 'Import egon : à savoir' : undefined,
+        parsed.origin === 'egon' ? i18n.t('notices.egonImport') : undefined,
         folderId,
       )
       return { status: 'imported' }
@@ -240,7 +250,7 @@ export const useStoryStore = create<StoryState>()((set, get) => {
         {
           ...document,
           id: crypto.randomUUID(),
-          title: `${document.title} (importée)`,
+          title: i18n.t('defaults.imported', { title: document.title }),
           createdAt: now,
           updatedAt: now,
         },

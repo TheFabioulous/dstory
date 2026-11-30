@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { bendFromPoint, type Box } from '../../canvas/floating'
+import i18n from '../../i18n'
 import { nearestColor, type ColorKey } from '../../model/colors'
 import { EGON_ICONS, FALLBACK_ICON } from '../../model/icons'
 import {
@@ -96,7 +97,7 @@ export function extractEgonJson(
     const start = decoded.indexOf('<DST>')
     const end = decoded.indexOf('</DST>', start)
     if (start === -1 || end === -1) {
-      return { ok: false, error: 'Ce SVG ne contient pas de story egon.' }
+      return { ok: false, error: i18n.t('egon.noStoryInSvg') }
     }
     // Ancienne variante : la story était placée dans un commentaire XML.
     source = decoded
@@ -107,7 +108,7 @@ export function extractEgonJson(
   try {
     return { ok: true, json: JSON.parse(source) }
   } catch {
-    return { ok: false, error: 'Fichier egon illisible : JSON invalide.' }
+    return { ok: false, error: i18n.t('egon.invalidJson') }
   }
 }
 
@@ -136,9 +137,6 @@ function farthestWaypoint(points: { x: number; y: number }[], from: Box, to: Box
   }
   return best && best.distance > BEND_THRESHOLD ? best.point : null
 }
-
-const plural = (count: number, singular: string, pluralForm: string) =>
-  `${count} ${count > 1 ? pluralForm : singular}`
 
 /**
  * Liste des éléments et titre d'un export egon, quelle que soit sa génération :
@@ -206,7 +204,7 @@ export const titleFromFileName = (fileName: string) =>
 /** Convertit un export egon en document DStory (puis validé comme n'importe quelle story). */
 export function egonToDocument(raw: unknown, fileName: string, now = new Date()): ParseResult {
   const content = egonContent(raw)
-  if (!content) return { ok: false, error: 'Ce fichier ne ressemble pas à une story egon.' }
+  if (!content) return { ok: false, error: i18n.t('egon.notEgon') }
 
   const warnings: string[] = []
   const objects: BusinessObject[] = []
@@ -248,7 +246,7 @@ export function egonToDocument(raw: unknown, fileName: string, now = new Date())
   }
   if (unknownIcons.size) {
     const list = [...unknownIcons].map(([name, count]) => `${name} (${count})`).join(', ')
-    warnings.push(`Icônes remplacées par une icône générique : ${list}.`)
+    warnings.push(i18n.t('egon.genericIcons', { list }))
   }
 
   const groups = objects
@@ -258,7 +256,7 @@ export function egonToDocument(raw: unknown, fileName: string, now = new Date())
       const color = nearestColor(object.pickedColor)
       return {
         id: object.id,
-        label: object.name?.trim() || 'Groupe',
+        label: object.name?.trim() || i18n.t('defaults.group'),
         x: box.x,
         y: box.y,
         width: object.width || 300,
@@ -308,9 +306,7 @@ export function egonToDocument(raw: unknown, fileName: string, now = new Date())
   let next = activities.reduce((max, activity) => Math.max(max, activity.number ?? 0), 0)
   for (const activity of pendingNumbers) activity.number = ++next
   if (skippedActivities) {
-    warnings.push(
-      `${plural(skippedActivities, 'activité ignorée', 'activités ignorées')} (pas entre un acteur et un objet, ou élément manquant).`,
-    )
+    warnings.push(i18n.t('egon.skippedActivities', { count: skippedActivities }))
   }
 
   // Liaisons : annotation ↔ élément ou groupe → association.
@@ -326,9 +322,7 @@ export function egonToDocument(raw: unknown, fileName: string, now = new Date())
     else skippedConnections++
   }
   if (skippedConnections) {
-    warnings.push(
-      `${plural(skippedConnections, 'liaison ignorée', 'liaisons ignorées')} (seules les liaisons d’annotation sont reprises).`,
-    )
+    warnings.push(i18n.t('egon.skippedConnections', { count: skippedConnections }))
   }
 
   // Seuls les acteurs, objets et groupes ont une couleur dans DStory.
@@ -340,10 +334,10 @@ export function egonToDocument(raw: unknown, fileName: string, now = new Date())
       nearestColor(object.pickedColor) !== null,
   )
   if (uncolored.length) {
-    warnings.push('Couleurs des activités et annotations non reprises.')
+    warnings.push(i18n.t('egon.uncoloredLinks'))
   }
   if (invalid) {
-    warnings.push(`${plural(invalid, 'élément illisible ignoré', 'éléments illisibles ignorés')}.`)
+    warnings.push(i18n.t('egon.invalidElements', { count: invalid }))
   }
 
   const iso = now.toISOString()
@@ -351,7 +345,7 @@ export function egonToDocument(raw: unknown, fileName: string, now = new Date())
   const title =
     egonTitle && !/^<\s*title\s*>$/i.test(egonTitle)
       ? egonTitle
-      : titleFromFileName(fileName) || 'Story egon'
+      : titleFromFileName(fileName) || i18n.t('defaults.egonStory')
 
   const toElement = ([id, element]: [string, Element]) => {
     const center = centerOf(element.box)
@@ -377,7 +371,8 @@ export function egonToDocument(raw: unknown, fileName: string, now = new Date())
 
   // Même validation (et mêmes réparations) qu’une story DStory.
   const result = parseDocument(document)
-  if (!result.ok) return { ok: false, error: `Story egon non convertible : ${result.error}` }
+  if (!result.ok)
+    return { ok: false, error: i18n.t('egon.notConvertible', { error: result.error }) }
   return { ...result, repairs: [...warnings, ...result.repairs], origin: 'egon' }
 }
 

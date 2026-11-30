@@ -16,12 +16,12 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react'
+import i18n, { LANGUAGES } from '../i18n'
 import { EGON_CATALOG, type EgonCatalogKey } from './egonIcons'
 import type { ElementKind } from './types'
 
 export type IconDefinition = {
   key: IconKey
-  label: string
   Icon: LucideIcon
   /** Nom de l'icône intégrée équivalente chez egon.io (suffixe de `domainStory:actor…`). */
   egon?: string
@@ -45,24 +45,23 @@ type BaseIconKey =
 export type IconKey = BaseIconKey | EgonCatalogKey
 
 const BASE_ICONS: Record<BaseIconKey, IconDefinition> = {
-  person: { key: 'person', label: 'Personne', Icon: User, egon: 'Person' },
-  group: { key: 'group', label: 'Groupe', Icon: Users, egon: 'Group' },
-  system: { key: 'system', label: 'Système', Icon: Monitor, egon: 'System' },
-  otherActor: { key: 'otherActor', label: 'Autre acteur', Icon: CircleUserRound },
-  document: { key: 'document', label: 'Document', Icon: FileText, egon: 'Document' },
-  mail: { key: 'mail', label: 'Email', Icon: Mail, egon: 'Email' },
+  person: { key: 'person', Icon: User, egon: 'Person' },
+  group: { key: 'group', Icon: Users, egon: 'Group' },
+  system: { key: 'system', Icon: Monitor, egon: 'System' },
+  otherActor: { key: 'otherActor', Icon: CircleUserRound },
+  document: { key: 'document', Icon: FileText, egon: 'Document' },
+  mail: { key: 'mail', Icon: Mail, egon: 'Email' },
   conversation: {
     key: 'conversation',
-    label: 'Conversation',
     Icon: MessageSquare,
     egon: 'Conversation',
   },
-  calendar: { key: 'calendar', label: 'Rendez-vous', Icon: Calendar, egon: 'Calendar' },
-  database: { key: 'database', label: 'Données', Icon: Database },
-  folder: { key: 'folder', label: 'Dossier', Icon: Folder, egon: 'Folder' },
-  call: { key: 'call', label: 'Appel', Icon: Phone, egon: 'Call' },
-  info: { key: 'info', label: 'Info', Icon: Info, egon: 'Info' },
-  otherObject: { key: 'otherObject', label: 'Autre objet', Icon: Box },
+  calendar: { key: 'calendar', Icon: Calendar, egon: 'Calendar' },
+  database: { key: 'database', Icon: Database },
+  folder: { key: 'folder', Icon: Folder, egon: 'Folder' },
+  call: { key: 'call', Icon: Phone, egon: 'Call' },
+  info: { key: 'info', Icon: Info, egon: 'Info' },
+  otherObject: { key: 'otherObject', Icon: Box },
 }
 
 const CATALOG_ICONS = Object.fromEntries(
@@ -71,6 +70,13 @@ const CATALOG_ICONS = Object.fromEntries(
 
 /** Registre de toutes les icônes : celles d'origine, puis le catalogue repris d'egon. */
 export const ICONS: Record<IconKey, IconDefinition> = { ...BASE_ICONS, ...CATALOG_ICONS }
+
+/** Libellé d'une icône dans la langue courante (ou dans `lng`). */
+export const iconLabel = (icon: IconKey, lng?: string) => i18n.t(`icons.${icon}`, { lng })
+
+/** Libellés d'une icône dans toutes les langues (recherche, libellé « par défaut »). */
+export const iconLabels = (icon: IconKey) =>
+  LANGUAGES.map((language) => iconLabel(icon, language.code))
 
 /** Icône de repli par type, pour une icône importée inconnue (absente des jeux d'icônes). */
 export const FALLBACK_ICON: Record<ElementKind, IconKey> = {
@@ -99,9 +105,13 @@ export function parseIconDragData(data: string): { kind: ElementKind; icon: Icon
 
 /** Outils de contexte de la palette (hors acteurs et objets). */
 export type ToolKey = 'tool:group' | 'tool:annotation'
-export const TOOLS: { key: ToolKey; label: string; Icon: LucideIcon }[] = [
-  { key: 'tool:group', label: 'Cadre de groupe', Icon: SquareDashed },
-  { key: 'tool:annotation', label: 'Annotation', Icon: StickyNote },
+export const TOOLS: { key: ToolKey; Icon: LucideIcon }[] = [
+  { key: 'tool:group', Icon: SquareDashed },
+  { key: 'tool:annotation', Icon: StickyNote },
 ]
+/** Libellé d'un outil de contexte dans la langue courante. */
+export const toolLabel = (key: ToolKey) =>
+  i18n.t(key === 'tool:group' ? 'tools.group' : 'tools.annotation')
+
 export const isToolKey = (value: string): value is ToolKey =>
   TOOLS.some((tool) => tool.key === value)

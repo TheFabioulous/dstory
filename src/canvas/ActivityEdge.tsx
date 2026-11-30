@@ -23,6 +23,7 @@ import {
   siblingPlace,
   type Box,
 } from './floating'
+import { useTranslation } from 'react-i18next'
 
 /** Distance entre le bord de l'élément source et le centre de la pastille de numéro. */
 const NUMBER_OFFSET = 16
@@ -30,6 +31,7 @@ const NUMBER_OFFSET = 16
 type EditorProps = { id: string; data: ActivityData }
 
 function ActivityEditor({ id, data }: EditorProps) {
+  const { t } = useTranslation()
   const updateActivity = useDiagramStore((state) => state.updateActivity)
   const setEditingEdge = useDiagramStore((state) => state.setEditingEdge)
   const [label, setLabel] = useState(data.label)
@@ -64,7 +66,7 @@ function ActivityEditor({ id, data }: EditorProps) {
           min={1}
           allowDecimal={false}
           hideControls
-          aria-label="Numéro"
+          aria-label={t('canvas.activityNumber')}
           value={number}
           onChange={setNumber}
           className="w-12"
@@ -73,8 +75,8 @@ function ActivityEditor({ id, data }: EditorProps) {
       <TextInput
         size="xs"
         autoFocus
-        aria-label="Activité"
-        placeholder="verbe…"
+        aria-label={t('canvas.activity')}
+        placeholder={t('canvas.verbPlaceholder')}
         value={label}
         onChange={(event) => setLabel(event.currentTarget.value)}
         className="w-36"
@@ -173,6 +175,7 @@ export function ActivityEdge({
 }: EdgeProps<DiagramActivity>) {
   const sourceBox = boxOf(useInternalNode(source))
   const targetBox = boxOf(useInternalNode(target))
+  const { t } = useTranslation()
   const editing = useDiagramStore((state) => state.editingEdgeId === id)
   const setEditingEdge = useDiagramStore((state) => state.setEditingEdge)
   const resetBend = useDiagramStore((state) => state.resetBend)
@@ -247,14 +250,17 @@ export function ActivityEdge({
               </Text>
             ) : (
               // Poignée de courbure d'une activité sans verbe (visible quand elle est sélectionnée).
-              <div aria-label="Poignée de courbure" className="size-3 rounded-full bg-blue-500" />
+              <div
+                aria-label={t('canvas.bendHandle')}
+                className="size-3 rounded-full bg-blue-500"
+              />
             )}
             {selected && !editing && !replaying && data.bend && (
-              <Tooltip label="Courbure automatique">
+              <Tooltip label={t('canvas.autoBend')}>
                 <ActionIcon
                   size="xs"
                   variant="subtle"
-                  aria-label="Courbure automatique"
+                  aria-label={t('canvas.autoBend')}
                   onPointerDown={(event) => event.stopPropagation()}
                   onClick={() => resetBend(id)}
                 >

@@ -6,6 +6,8 @@ Draw actors and work objects from a customizable palette, and connect them with 
 
 Editing is built for speed: copy/paste, create a connected element by dropping an arrow on empty space, alignment, snap-to-grid, undo. Stories are saved automatically in the browser and can be organized into folders. Share them as `.dstory.json` files, export them as PNG or SVG images, and import egon.io files (`.egn`, `.egn.svg`, `.dst`).
 
+The interface is available in English and French (browser language by default, switchable from the header).
+
 DStory is free software under the GPL-3.0 license, built with React, React Flow, Mantine and Tailwind.
 
 ## Getting started

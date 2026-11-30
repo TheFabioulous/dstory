@@ -1,5 +1,6 @@
 import { ActionIcon, Button, Paper, Text, Tooltip } from '@mantine/core'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { useReplayStore } from '../store/replayStore'
 
 /** Barre d'étapes du replay (précédent / « Étape n / N » / suivant / quitter). */
@@ -8,13 +9,14 @@ export function ReplayBar({ count }: { count: number }) {
   const next = useReplayStore((state) => state.next)
   const prev = useReplayStore((state) => state.prev)
   const stop = useReplayStore((state) => state.stop)
+  const { t } = useTranslation()
 
   return (
     <Paper shadow="md" withBorder className="flex items-center gap-2 px-3 py-2">
-      <Tooltip label="Étape précédente (←)">
+      <Tooltip label={t('replay.previousHint')}>
         <ActionIcon
           variant="subtle"
-          aria-label="Étape précédente"
+          aria-label={t('replay.previous')}
           onClick={prev}
           disabled={step <= 1}
         >
@@ -22,12 +24,12 @@ export function ReplayBar({ count }: { count: number }) {
         </ActionIcon>
       </Tooltip>
       <Text size="sm" className="min-w-24 text-center font-medium" aria-live="polite">
-        Étape {step} / {count}
+        {t('replay.step', { step, count })}
       </Text>
-      <Tooltip label="Étape suivante (→)">
+      <Tooltip label={t('replay.nextHint')}>
         <ActionIcon
           variant="subtle"
-          aria-label="Étape suivante"
+          aria-label={t('replay.next')}
           onClick={() => next(count)}
           disabled={step >= count}
         >
@@ -35,7 +37,7 @@ export function ReplayBar({ count }: { count: number }) {
         </ActionIcon>
       </Tooltip>
       <Button size="xs" variant="default" onClick={stop}>
-        Quitter
+        {t('common.quit')}
       </Button>
     </Paper>
   )

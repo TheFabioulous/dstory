@@ -1,7 +1,12 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
-import { afterEach } from 'vitest'
+import { afterEach, beforeEach } from 'vitest'
+import i18n from '../i18n'
 
+// Les tests vérifient les textes français (langue de référence), sauf s'ils changent de langue.
+beforeEach(async () => {
+  await i18n.changeLanguage('fr')
+})
 afterEach(() => cleanup())
 
 // Mantine : matchMedia (recommandation officielle pour jsdom).

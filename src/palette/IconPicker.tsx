@@ -1,7 +1,8 @@
 import { ActionIcon, Text, TextInput, Tooltip } from '@mantine/core'
 import { Search } from 'lucide-react'
 import { useState } from 'react'
-import { ICONS } from '../model/icons'
+import { useTranslation } from 'react-i18next'
+import { ICONS, iconLabel } from '../model/icons'
 import { ICON_SET_LIST, SELECTABLE_ICONS, matchesIcon } from '../model/iconSet'
 import type { ElementKind, IconKey } from '../model/types'
 import { useDiagramStore } from '../store/diagramStore'
@@ -21,15 +22,16 @@ export function IconPicker({
   onPick: (icon: IconKey) => void
 }) {
   const iconSet = useDiagramStore((state) => state.iconSet)
+  const { t } = useTranslation()
   const [query, setQuery] = useState('')
   const inPalette = iconSet[ICON_SET_LIST[kind]]
   const others = SELECTABLE_ICONS.filter((icon) => !inPalette.includes(icon))
   const sections = [
     {
-      title: kind === 'actor' ? 'Acteurs de la palette' : 'Objets du travail de la palette',
+      title: kind === 'actor' ? t('iconPicker.paletteActors') : t('iconPicker.paletteWorkObjects'),
       icons: inPalette,
     },
-    { title: 'Autres icônes', icons: others },
+    { title: t('iconPicker.others'), icons: others },
   ].map((section) => ({
     ...section,
     icons: section.icons.filter((icon) => matchesIcon(icon, query)),
@@ -41,8 +43,8 @@ export function IconPicker({
       <TextInput
         data-autofocus
         size="xs"
-        aria-label="Rechercher une icône"
-        placeholder="Rechercher une icône"
+        aria-label={t('common.searchIcon')}
+        placeholder={t('common.searchIcon')}
         leftSection={<Search size={14} />}
         value={query}
         onChange={(event) => setQuery(event.currentTarget.value)}
@@ -57,7 +59,8 @@ export function IconPicker({
                 </Text>
                 <div className="grid grid-cols-8 gap-1">
                   {section.icons.map((icon) => {
-                    const { Icon, label } = ICONS[icon]
+                    const { Icon } = ICONS[icon]
+                    const label = iconLabel(icon)
                     return (
                       <Tooltip key={icon} label={label} withinPortal openDelay={300}>
                         <ActionIcon
@@ -79,7 +82,7 @@ export function IconPicker({
         )}
         {empty && (
           <Text size="sm" c="dimmed" className="py-4 text-center">
-            Aucune icône ne correspond.
+            {t('common.noIconMatch')}
           </Text>
         )}
       </div>

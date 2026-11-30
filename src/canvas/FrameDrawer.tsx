@@ -4,6 +4,7 @@ import { GROUP_DEFAULT_SIZE, GROUP_MIN_SIZE } from '../model/factories'
 import { rectBetween, snapPoint } from '../model/geometry'
 import { useDiagramStore } from '../store/diagramStore'
 import { usePreferencesStore } from '../store/preferencesStore'
+import { useTranslation } from 'react-i18next'
 
 type Point = { x: number; y: number }
 
@@ -16,6 +17,7 @@ const CLICK_TOLERANCE = 8
  */
 export function FrameDrawer() {
   const { screenToFlowPosition } = useReactFlow()
+  const { t } = useTranslation()
   const addGroup = useDiagramStore((state) => state.addGroup)
   const cancelDrawingFrame = useDiagramStore((state) => state.cancelDrawingFrame)
   const snapToGrid = usePreferencesStore((state) => state.snapToGrid)
@@ -66,7 +68,7 @@ export function FrameDrawer() {
   return (
     <div
       data-testid="frame-drawer"
-      aria-label="Zone de tracé du cadre"
+      aria-label={t('canvas.frameDrawingArea')}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}

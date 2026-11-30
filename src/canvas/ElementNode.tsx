@@ -11,8 +11,10 @@ import { FrameSelectionButton } from './SelectionToolbar'
 import type { DiagramElement } from '../model/types'
 import { useDiagramStore } from '../store/diagramStore'
 import { useReplayStore } from '../store/replayStore'
+import { useTranslation } from 'react-i18next'
 
 export function ElementNode({ id, data, selected }: NodeProps<DiagramElement>) {
+  const { t } = useTranslation()
   const setNodeText = useDiagramStore((state) => state.setNodeText)
   const startConnecting = useDiagramStore((state) => state.startConnecting)
   const setElementIcon = useDiagramStore((state) => state.setElementIcon)
@@ -61,11 +63,11 @@ export function ElementNode({ id, data, selected }: NodeProps<DiagramElement>) {
         position={Position.Top}
       >
         <div className="flex gap-1">
-          <Tooltip label="Connecter">
+          <Tooltip label={t('canvas.connect')}>
             <ActionIcon
               variant="default"
               size="md"
-              aria-label="Connecter"
+              aria-label={t('canvas.connect')}
               onClick={() => startConnecting(id)}
             >
               <MoveUpRight size={16} />
@@ -81,11 +83,11 @@ export function ElementNode({ id, data, selected }: NodeProps<DiagramElement>) {
             withArrow
           >
             <Popover.Target>
-              <Tooltip label="Changer l’icône" disabled={picking}>
+              <Tooltip label={t('canvas.changeIcon')} disabled={picking}>
                 <ActionIcon
                   variant="default"
                   size="md"
-                  aria-label="Changer l’icône"
+                  aria-label={t('canvas.changeIcon')}
                   onClick={() => setPicking((open) => !open)}
                 >
                   <Shapes size={16} />
@@ -117,7 +119,7 @@ export function ElementNode({ id, data, selected }: NodeProps<DiagramElement>) {
         <TextInput
           size="xs"
           autoFocus
-          aria-label="Libellé"
+          aria-label={t('canvas.label')}
           value={draft}
           onChange={(event) => setDraft(event.currentTarget.value)}
           onKeyDown={onKeyDown}

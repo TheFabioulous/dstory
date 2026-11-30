@@ -1,5 +1,6 @@
 import { Text, Tooltip, UnstyledButton } from '@mantine/core'
 import { Folder } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { useStoryStore } from '../store/storyStore'
 
 /**
@@ -11,6 +12,7 @@ export function StoryFolder({ onOpen }: { onOpen: () => void }) {
     const folderId = state.stories.find((story) => story.id === state.meta?.id)?.folderId
     return folderId ? state.folders.find((folder) => folder.id === folderId)?.name : undefined
   })
+  const { t } = useTranslation()
   if (!name) return null
 
   return (
@@ -19,7 +21,7 @@ export function StoryFolder({ onOpen }: { onOpen: () => void }) {
       <Tooltip label={name}>
         <UnstyledButton
           onClick={onOpen}
-          aria-label={`Dossier ${name} : ouvrir la liste des stories`}
+          aria-label={t('toolbar.folder', { name })}
           className="flex max-w-40 min-w-0 shrink-[3] items-center gap-1.5 rounded px-1 text-gray-600 hover:bg-gray-100 @max-[28rem]:shrink-0 dark:text-gray-300 dark:hover:bg-neutral-800"
         >
           <Folder size={16} aria-hidden className="shrink-0" />

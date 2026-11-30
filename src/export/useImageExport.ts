@@ -1,3 +1,4 @@
+import i18n from '../i18n'
 import { useReactFlow } from '@xyflow/react'
 import { useState } from 'react'
 import { useDiagramStore } from '../store/diagramStore'
@@ -17,7 +18,7 @@ export function useImageExport() {
 
   const exportImage = async (options: ImageOptions): Promise<string | null> => {
     const viewport = document.querySelector<HTMLElement>('.react-flow__viewport')
-    if (!viewport) return 'Diagramme introuvable.'
+    if (!viewport) return i18n.t('imageExport.noDiagram')
     setBusy(true)
     try {
       // Pas d'anneau de sélection dans l'image.
@@ -31,7 +32,9 @@ export function useImageExport() {
       downloadDataUrl(dataUrl, imageFileName(title, options.format))
       return null
     } catch (error) {
-      return `L’image n’a pas pu être générée${error instanceof Error ? ` : ${error.message}` : '.'}`
+      return error instanceof Error
+        ? i18n.t('imageExport.renderFailedWith', { message: error.message })
+        : i18n.t('imageExport.renderFailed')
     } finally {
       setBusy(false)
     }

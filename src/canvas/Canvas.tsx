@@ -31,6 +31,7 @@ import { ElementNode } from './ElementNode'
 import { FrameDrawer } from './FrameDrawer'
 import { GroupNode } from './GroupNode'
 import { SelectionToolbar } from './SelectionToolbar'
+import { useTranslation } from 'react-i18next'
 
 const nodeTypes: NodeTypes = { element: ElementNode, frame: GroupNode, annotation: AnnotationNode }
 
@@ -45,6 +46,7 @@ export const MIN_ZOOM = 0.2
 export const MAX_ZOOM = 4
 
 export function Canvas() {
+  const { t } = useTranslation()
   const nodes = useDiagramStore((state) => state.nodes)
   const edges = useDiagramStore((state) => state.edges)
   const onNodesChange = useDiagramStore((state) => state.onNodesChange)
@@ -203,16 +205,14 @@ export function Canvas() {
         {drawingFrame && (
           <Panel position="top-center">
             <Paper shadow="sm" withBorder className="px-3 py-1">
-              <Text size="sm">
-                Tracez le cadre autour des éléments à grouper — Échap pour annuler
-              </Text>
+              <Text size="sm">{t('canvas.drawFrame')}</Text>
             </Paper>
           </Panel>
         )}
         {connectingFrom && (
           <Panel position="top-center">
             <Paper shadow="sm" withBorder className="px-3 py-1">
-              <Text size="sm">Cliquez sur l’élément cible — Échap pour annuler</Text>
+              <Text size="sm">{t('canvas.pickTarget')}</Text>
             </Paper>
           </Panel>
         )}

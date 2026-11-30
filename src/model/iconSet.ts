@@ -1,4 +1,4 @@
-import { FALLBACK_ICON, ICONS } from './icons'
+import { FALLBACK_ICON, ICONS, iconLabels } from './icons'
 import type { ElementKind, IconKey } from './types'
 
 /** Icônes proposées dans la palette d'une story, dans l'ordre d'affichage (« icon set » d'egon). */
@@ -77,6 +77,8 @@ const normalizeText = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g
 export function matchesIcon(icon: IconKey, query: string) {
   const needle = normalizeText(query.trim())
   if (!needle) return true
-  const { label, egon } = ICONS[icon]
-  return [label, icon, egon ?? ''].some((text) => normalizeText(text).includes(needle))
+  // Libellés dans toutes les langues, clé et nom egon : on trouve « livre » comme « book ».
+  return [...iconLabels(icon), icon, ICONS[icon].egon ?? ''].some((text) =>
+    normalizeText(text).includes(needle),
+  )
 }

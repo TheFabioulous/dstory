@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import i18n from '../i18n'
+import type { Translation } from '../i18n/locales/types'
 import { parseDocument, type DstoryDocument } from './document'
 
 const INDEX_KEY = 'dstory:index'
@@ -26,13 +28,17 @@ export type Result<T> = { ok: true; value: T } | { ok: false; error: string }
 export type LoadResult =
   { ok: true; value: DstoryDocument; repairs: string[] } | { ok: false; error: string }
 
-const failure = (error: unknown, action: string): { ok: false; error: string } => {
+/** Action en cours, pour le message d'erreur (« impossible de lire la story »…). */
+type StorageAction = keyof Translation['errors']['actions']
+
+const failure = (error: unknown, key: StorageAction): { ok: false; error: string } => {
+  const action = i18n.t(`errors.actions.${key}`)
   const quota = error instanceof DOMException && error.name === 'QuotaExceededError'
   return {
     ok: false,
     error: quota
-      ? `Espace de stockage du navigateur plein : impossible ${action}.`
-      : `Stockage du navigateur indisponible : impossible ${action}.`,
+      ? i18n.t('errors.storageFull', { action })
+      : i18n.t('errors.storageUnavailable', { action }),
   }
 }
 
@@ -80,14 +86,14 @@ export function createStoryRepository(storage: Storage = window.localStorage) {
       try {
         raw = storage.getItem(storyKey(id))
       } catch (error) {
-        return failure(error, 'de lire la story')
+        return failure(error, 'readStory')
       }
-      if (raw === null) return { ok: false, error: 'Story introuvable.' }
+      if (raw === null) return { ok: false, error: i18n.t('errors.storyNotFound') }
       let json: unknown
       try {
         json = JSON.parse(raw)
       } catch {
-        return { ok: false, error: 'Story illisible : JSON invalide.' }
+        return { ok: false, error: i18n.t('errors.storyUnreadable') }
       }
       const parsed = parseDocument(json)
       return parsed.ok
@@ -114,7 +120,7 @@ export function createStoryRepository(storage: Storage = window.localStorage) {
         ])
         return { ok: true, value: undefined }
       } catch (error) {
-        return failure(error, 'd’enregistrer la story')
+        return failure(error, 'saveStory')
       }
     },
 
@@ -126,7 +132,7 @@ export function createStoryRepository(storage: Storage = window.localStorage) {
       const copy: DstoryDocument = {
         ...source.value,
         id: crypto.randomUUID(),
-        title: `Copie de ${source.value.title}`,
+        title: i18n.t('defaults.copyOf', { title: source.value.title }),
         createdAt: iso,
         updatedAt: iso,
       }
@@ -143,7 +149,7 @@ export function createStoryRepository(storage: Storage = window.localStorage) {
         if (storage.getItem(CURRENT_KEY) === id) storage.removeItem(CURRENT_KEY)
         return { ok: true, value: undefined }
       } catch (error) {
-        return failure(error, 'de supprimer la story')
+        return failure(error, 'deleteStory')
       }
     },
 
@@ -153,11 +159,14 @@ export function createStoryRepository(storage: Storage = window.localStorage) {
 
     createFolder(name: string): Result<Folder> {
       try {
-        const folder = { id: crypto.randomUUID(), name: name.trim() || 'Nouveau dossier' }
+        const folder = {
+          id: crypto.randomUUID(),
+          name: name.trim() || i18n.t('defaults.newFolder'),
+        }
         writeFolders([...readFolders(), folder])
         return { ok: true, value: folder }
       } catch (error) {
-        return failure(error, 'de créer le dossier')
+        return failure(error, 'createFolder')
       }
     },
 
@@ -168,7 +177,7 @@ export function createStoryRepository(storage: Storage = window.localStorage) {
         writeFolders(readFolders().map((f) => (f.id === id ? { ...f, name: trimmed } : f)))
         return { ok: true, value: undefined }
       } catch (error) {
-        return failure(error, 'de renommer le dossier')
+        return failure(error, 'renameFolder')
       }
     },
 
@@ -189,7 +198,7 @@ export function createStoryRepository(storage: Storage = window.localStorage) {
         writeFolders(readFolders().filter((f) => f.id !== id))
         return { ok: true, value: withStories ? inside : [] }
       } catch (error) {
-        return failure(error, 'de supprimer le dossier')
+        return failure(error, 'deleteFolder')
       }
     },
 
@@ -197,12 +206,12 @@ export function createStoryRepository(storage: Storage = window.localStorage) {
     moveStory(storyId: string, folderId: string | null): Result<void> {
       try {
         if (folderId && !readFolders().some((f) => f.id === folderId)) {
-          return { ok: false, error: 'Dossier introuvable.' }
+          return { ok: false, error: i18n.t('errors.folderNotFound') }
         }
         setFolder(new Set([storyId]), folderId)
         return { ok: true, value: undefined }
       } catch (error) {
-        return failure(error, 'de déplacer la story')
+        return failure(error, 'moveStory')
       }
     },
 

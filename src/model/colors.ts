@@ -1,3 +1,5 @@
+import i18n from '../i18n'
+
 /**
  * Palette fixe des couleurs d'éléments et de cadres : des teintes nommées, chacune déclinée pour
  * le thème clair et le thème sombre (lisibles aussi dans l'export image).
@@ -18,7 +20,6 @@ export const COLOR_KEYS = [
 export type ColorKey = (typeof COLOR_KEYS)[number]
 
 export type ColorDefinition = {
-  label: string
   /** Teinte de référence (Tailwind 600), pour retrouver la couleur la plus proche d'une couleur egon. */
   hex: string
   /** Icône d'un acteur ou d'un objet. */
@@ -31,69 +32,63 @@ export type ColorDefinition = {
 
 export const COLORS: Record<ColorKey, ColorDefinition> = {
   red: {
-    label: 'Rouge',
     hex: '#dc2626',
     iconClass: 'text-red-600 dark:text-red-400',
     frameClass: 'border-red-500 bg-red-500/5 dark:border-red-400',
     swatchClass: 'bg-red-500',
   },
   orange: {
-    label: 'Orange',
     hex: '#ea580c',
     iconClass: 'text-orange-600 dark:text-orange-400',
     frameClass: 'border-orange-500 bg-orange-500/5 dark:border-orange-400',
     swatchClass: 'bg-orange-500',
   },
   amber: {
-    label: 'Jaune',
     hex: '#d97706',
     iconClass: 'text-amber-600 dark:text-amber-400',
     frameClass: 'border-amber-500 bg-amber-500/5 dark:border-amber-400',
     swatchClass: 'bg-amber-500',
   },
   green: {
-    label: 'Vert',
     hex: '#16a34a',
     iconClass: 'text-green-600 dark:text-green-400',
     frameClass: 'border-green-500 bg-green-500/5 dark:border-green-400',
     swatchClass: 'bg-green-500',
   },
   teal: {
-    label: 'Turquoise',
     hex: '#0d9488',
     iconClass: 'text-teal-600 dark:text-teal-400',
     frameClass: 'border-teal-500 bg-teal-500/5 dark:border-teal-400',
     swatchClass: 'bg-teal-500',
   },
   blue: {
-    label: 'Bleu',
     hex: '#2563eb',
     iconClass: 'text-blue-600 dark:text-blue-400',
     frameClass: 'border-blue-500 bg-blue-500/5 dark:border-blue-400',
     swatchClass: 'bg-blue-500',
   },
   violet: {
-    label: 'Violet',
     hex: '#7c3aed',
     iconClass: 'text-violet-600 dark:text-violet-400',
     frameClass: 'border-violet-500 bg-violet-500/5 dark:border-violet-400',
     swatchClass: 'bg-violet-500',
   },
   pink: {
-    label: 'Rose',
     hex: '#db2777',
     iconClass: 'text-pink-600 dark:text-pink-400',
     frameClass: 'border-pink-500 bg-pink-500/5 dark:border-pink-400',
     swatchClass: 'bg-pink-500',
   },
   gray: {
-    label: 'Gris',
     hex: '#4b5563',
     iconClass: 'text-gray-500 dark:text-gray-400',
     frameClass: 'border-gray-500 bg-gray-500/10 dark:border-gray-400',
     swatchClass: 'bg-gray-500',
   },
 }
+
+/** Nom d'une couleur dans la langue courante. */
+export const colorLabel = (key: ColorKey) => i18n.t(`colors.${key}`)
 
 export const isColorKey = (value: unknown): value is ColorKey =>
   typeof value === 'string' && (COLOR_KEYS as readonly string[]).includes(value)
