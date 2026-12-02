@@ -1,6 +1,14 @@
 import i18n from '../i18n'
 import { parseDocument, type DstoryDocument, type ParseResult } from './document'
 import { isEgonFileName, looksLikeEgon, readEgon } from './egon/egonImport'
+import {
+  isLibrary,
+  libraryFileName,
+  parseLibrary,
+  serializeLibrary,
+  type Library,
+  type LibraryParseResult,
+} from './library'
 
 export const STORY_FILE_EXTENSION = '.dstory.json'
 /** Taille maximale d'un fichier importé (une story fait typiquement quelques Ko). */
@@ -44,12 +52,37 @@ export async function readStoryFile(file: File): Promise<ParseResult> {
   return parseDocument(json)
 }
 
-/** Déclenche le téléchargement d'une story au format `.dstory.json`. */
-export function downloadStory(doc: DstoryDocument) {
-  const url = URL.createObjectURL(new Blob([serializeStory(doc)], { type: 'application/json' }))
+/** Taille maximale d'une sauvegarde de bibliothèque. */
+export const MAX_LIBRARY_FILE_SIZE = 100 * 1024 * 1024
+
+/**
+ * Lit le fichier comme sauvegarde de bibliothèque ; `null` si ce n'en est pas une (story, egon…),
+ * à traiter alors comme une story.
+ */
+export async function readLibraryFile(file: File): Promise<LibraryParseResult | null> {
+  if (!/\.json$/i.test(file.name) || file.size > MAX_LIBRARY_FILE_SIZE) return null
+  let json: unknown
+  try {
+    json = JSON.parse(await file.text())
+  } catch {
+    return null
+  }
+  return isLibrary(json) ? parseLibrary(json) : null
+}
+
+function downloadJson(text: string, fileName: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
   const link = document.createElement('a')
   link.href = url
-  link.download = fileNameFor(doc.title)
+  link.download = fileName
   link.click()
   URL.revokeObjectURL(url)
 }
+
+/** Déclenche le téléchargement d'une story au format `.dstory.json`. */
+export const downloadStory = (doc: DstoryDocument) =>
+  downloadJson(serializeStory(doc), fileNameFor(doc.title))
+
+/** Déclenche le téléchargement de la sauvegarde de toute la bibliothèque. */
+export const downloadLibrary = (library: Library) =>
+  downloadJson(serializeLibrary(library), libraryFileName(new Date(library.exportedAt)))

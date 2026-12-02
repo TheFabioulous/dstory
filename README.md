@@ -4,7 +4,7 @@
 
 Draw actors and work objects from a customizable palette, and connect them with numbered activities that form the story. Group elements in frames, add annotations and colors. Replay mode plays the story back step by step, so you can tell it during a workshop.
 
-Editing is built for speed: copy/paste, create a connected element by dropping an arrow on empty space, alignment, snap-to-grid, undo. Stories are saved automatically in the browser and can be organized into folders. Share them as `.dstory.json` files, export them as PNG or SVG images, and import egon.io files (`.egn`, `.egn.svg`, `.dst`).
+Editing is built for speed: copy/paste, create a connected element by dropping an arrow on empty space, alignment, snap-to-grid, undo. Stories are saved automatically in the browser and can be organized into folders; the whole library can be backed up to a single file and restored (merged) later, with a reminder when the last backup gets old. Share them as `.dstory.json` files, export them as PNG or SVG images, and import egon.io files (`.egn`, `.egn.svg`, `.dst`).
 
 The interface is available in English and French (browser language by default, switchable from the header).
 

@@ -2,10 +2,14 @@ import { z } from 'zod'
 import i18n from '../i18n'
 import type { Translation } from '../i18n/locales/types'
 import { parseDocument, type DstoryDocument } from './document'
+import { buildLibrary, type Library, type LibraryStory } from './library'
 
 const INDEX_KEY = 'dstory:index'
 const CURRENT_KEY = 'dstory:current'
 const FOLDERS_KEY = 'dstory:folders'
+const LAST_BACKUP_KEY = 'dstory:last-backup'
+const FIRST_USE_KEY = 'dstory:first-use'
+const BACKUP_SNOOZE_KEY = 'dstory:backup-snoozed-until'
 const storyKey = (id: string) => `dstory:story:${id}`
 
 const indexSchema = z.array(
@@ -215,6 +219,103 @@ export function createStoryRepository(storage: Storage = window.localStorage) {
       }
     },
 
+    /** Toutes les stories lisibles et tous les dossiers ; les stories illisibles sont comptées. */
+    exportLibrary(now = new Date()): Result<{ library: Library; skipped: number }> {
+      const stories: LibraryStory[] = []
+      let skipped = 0
+      for (const entry of readIndex()) {
+        const loaded = this.loadStory(entry.id)
+        if (!loaded.ok) {
+          skipped++
+          continue
+        }
+        stories.push(
+          entry.folderId
+            ? { document: loaded.value, folderId: entry.folderId }
+            : { document: loaded.value },
+        )
+      }
+      return { ok: true, value: { library: buildLibrary(stories, readFolders(), now), skipped } }
+    },
+
+    /**
+     * Fusionne une sauvegarde : dossiers et stories absents ajoutés ; pour une story déjà présente,
+     * la version la plus récente gagne (elle garde alors son dossier local). Rien n'est supprimé.
+     */
+    importLibrary(library: Library): Result<LibraryMergeSummary> {
+      try {
+        const summary: LibraryMergeSummary = { added: 0, updated: 0, unchanged: 0, foldersAdded: 0 }
+        const folders = readFolders()
+        const known = new Set(folders.map((folder) => folder.id))
+        const added = library.folders.filter((folder) => !known.has(folder.id))
+        if (added.length) {
+          writeFolders([...folders, ...added])
+          summary.foldersAdded = added.length
+        }
+        const local = new Map(readIndex().map((entry) => [entry.id, entry]))
+        for (const { document, folderId } of library.stories) {
+          const existing = local.get(document.id)
+          if (!existing) {
+            const saved = this.saveStory(document, folderId)
+            if (!saved.ok) return saved
+            summary.added++
+            continue
+          }
+          const current = this.loadStory(document.id)
+          const newer =
+            !current.ok || new Date(document.updatedAt) > new Date(current.value.updatedAt)
+          if (!newer) {
+            summary.unchanged++
+            continue
+          }
+          const saved = this.saveStory(document)
+          if (!saved.ok) return saved
+          summary.updated++
+        }
+        return { ok: true, value: summary }
+      } catch (error) {
+        return failure(error, 'importLibrary')
+      }
+    },
+
+    getBackupInfo(): BackupInfo {
+      try {
+        return {
+          lastBackup: storage.getItem(LAST_BACKUP_KEY),
+          firstUse: storage.getItem(FIRST_USE_KEY),
+          snoozedUntil: storage.getItem(BACKUP_SNOOZE_KEY),
+        }
+      } catch {
+        return { lastBackup: null, firstUse: null, snoozedUntil: null }
+      }
+    },
+
+    /** Note la date de première utilisation (point de départ du rappel sans sauvegarde). */
+    markFirstUse(now = new Date()) {
+      try {
+        if (!storage.getItem(FIRST_USE_KEY)) storage.setItem(FIRST_USE_KEY, now.toISOString())
+      } catch {
+        // Sans stockage, pas de rappel : sans conséquence.
+      }
+    },
+
+    setLastBackup(now = new Date()) {
+      try {
+        storage.setItem(LAST_BACKUP_KEY, now.toISOString())
+        storage.removeItem(BACKUP_SNOOZE_KEY)
+      } catch {
+        // Idem.
+      }
+    },
+
+    snoozeBackup(until: Date) {
+      try {
+        storage.setItem(BACKUP_SNOOZE_KEY, until.toISOString())
+      } catch {
+        // Idem.
+      }
+    },
+
     getCurrentId(): string | null {
       try {
         return storage.getItem(CURRENT_KEY)
@@ -234,3 +335,18 @@ export function createStoryRepository(storage: Storage = window.localStorage) {
 }
 
 export type StoryRepository = ReturnType<typeof createStoryRepository>
+
+/** Bilan d'une restauration (fusion) de bibliothèque. */
+export type LibraryMergeSummary = {
+  added: number
+  updated: number
+  unchanged: number
+  foldersAdded: number
+}
+
+/** Dates utiles au rappel de sauvegarde (ISO, `null` si inconnues). */
+export type BackupInfo = {
+  lastBackup: string | null
+  firstUse: string | null
+  snoozedUntil: string | null
+}

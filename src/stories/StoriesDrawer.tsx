@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next'
 import {
   ActionIcon,
   Alert,
@@ -28,6 +29,7 @@ import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Folder } from '../persistence/storyRepository'
 import { useStoryStore, type ImportResult, type StoryEntry } from '../store/storyStore'
+import { BackupSection } from './BackupSection'
 import { relativeTime } from './relativeTime'
 
 type Props = { opened: boolean; onClose: () => void }
@@ -187,6 +189,10 @@ export function StoriesDrawer({ opened, onClose }: Props) {
   const importReplace = useStoryStore((state) => state.importReplace)
   const importAsCopy = useStoryStore((state) => state.importAsCopy)
   const [fileError, setFileError] = useState<string | null>(null)
+  /** Bilan de la dernière restauration de sauvegarde. */
+  const [restored, setRestored] = useState<Extract<ImportResult, { status: 'library' }> | null>(
+    null,
+  )
   const [conflict, setConflict] = useState<Extract<ImportResult, { status: 'conflict' }> | null>(
     null,
   )
@@ -210,9 +216,12 @@ export function StoriesDrawer({ opened, onClose }: Props) {
     if (!file) return
     resetFileInput.current?.()
     setFileError(null)
+    setRestored(null)
     const result = await importFile(file, viewId)
     if (result.status === 'error') setFileError(result.error)
     else if (result.status === 'conflict') setConflict(result)
+    // Sauvegarde restaurée : on reste sur la liste pour voir le bilan et les stories ajoutées.
+    else if (result.status === 'library') setRestored(result)
     else onClose()
   }
 
@@ -293,6 +302,18 @@ export function StoriesDrawer({ opened, onClose }: Props) {
               onClose={() => setFileError(null)}
             >
               {fileError}
+            </Alert>
+          )}
+
+          {restored && (
+            <Alert
+              color="green"
+              variant="light"
+              title={t('library.restored')}
+              withCloseButton
+              onClose={() => setRestored(null)}
+            >
+              {restoreSummary(restored, t)}
             </Alert>
           )}
 
@@ -456,6 +477,7 @@ export function StoriesDrawer({ opened, onClose }: Props) {
               {folder ? t('stories.emptyFolder') : t('stories.emptyRoot')}
             </Text>
           )}
+          <BackupSection />
         </div>
       </Drawer>
 
@@ -564,4 +586,19 @@ function DeleteFolderModal({
       </div>
     </Modal>
   )
+}
+
+/** « 3 stories ajoutées · 1 mise à jour · 2 dossiers ajoutés » (seulement ce qui n'est pas nul). */
+function restoreSummary(
+  { summary, skipped }: Extract<ImportResult, { status: 'library' }>,
+  t: TFunction,
+) {
+  const parts = [
+    summary.added && t('library.added', { count: summary.added }),
+    summary.updated && t('library.updated', { count: summary.updated }),
+    summary.unchanged && t('library.unchanged', { count: summary.unchanged }),
+    summary.foldersAdded && t('library.foldersAdded', { count: summary.foldersAdded }),
+    skipped && t('library.skipped', { count: skipped }),
+  ]
+  return parts.filter(Boolean).join(' · ')
 }

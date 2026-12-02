@@ -2,6 +2,7 @@ import { AppShell } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
 import { ReactFlowProvider } from '@xyflow/react'
 import { AboutFooter } from './app/AboutFooter'
+import { BackupReminder } from './app/BackupReminder'
 import { Toolbar } from './app/Toolbar'
 import { StoryNotice } from './app/StoryNotice'
 import { useAutosave } from './app/useAutosave'
@@ -31,6 +32,7 @@ function Shell() {
       </AppShell.Main>
       <StoriesDrawer opened={storiesOpened} onClose={stories.close} />
       <StoryNotice />
+      <BackupReminder />
     </AppShell>
   )
 }

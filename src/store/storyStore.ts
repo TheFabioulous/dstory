@@ -7,10 +7,18 @@ import {
   type DocumentMeta,
   type DstoryDocument,
 } from '../persistence/document'
-import { downloadStory, readStoryFile } from '../persistence/storyFile'
+import { BACKUP_REMINDER_DAYS, type Library } from '../persistence/library'
+import {
+  downloadLibrary,
+  downloadStory,
+  readLibraryFile,
+  readStoryFile,
+} from '../persistence/storyFile'
 import {
   createStoryRepository,
+  type BackupInfo,
   type Folder,
+  type LibraryMergeSummary,
   type Result,
   type StoryRepository,
   type StorySummary,
@@ -22,6 +30,8 @@ export type SaveStatus = 'saved' | 'pending' | 'error'
 /** Résultat d'un import de fichier. En cas de conflit, rien n'a encore été écrit. */
 export type ImportResult =
   | { status: 'imported' }
+  /** Sauvegarde de bibliothèque fusionnée. */
+  | { status: 'library'; summary: LibraryMergeSummary; skipped: number }
   | { status: 'error'; error: string }
   | { status: 'conflict'; document: DstoryDocument; repairs: string[]; existingTitle: string }
 export type StoryEntry = StorySummary & { error: string | null }
@@ -34,6 +44,15 @@ type StoryState = {
   /** Incrémenté à chaque ouverture : le canvas recadre la vue. */
   loadToken: number
   stories: StoryEntry[]
+  /** Dates de sauvegarde, pour l'indication et le rappel. */
+  backup: BackupInfo
+  /** Le navigateur s'engage à ne pas effacer les données de lui-même (`null` : inconnu). */
+  persisted: boolean | null
+  setPersisted: (persisted: boolean | null) => void
+  /** Télécharge la sauvegarde de toute la bibliothèque (la story courante est d'abord enregistrée). */
+  exportLibrary: () => Result<{ skipped: number }>
+  /** Reporte le rappel de sauvegarde de 7 jours. */
+  snoozeBackupReminder: () => void
   /** Dossiers de rangement, triés par nom. */
   folders: Folder[]
   /** Contenu (hors `updatedAt`) du dernier enregistrement, pour détecter les changements. */
@@ -78,6 +97,12 @@ type StoryState = {
 
 let repository: StoryRepository = createStoryRepository()
 let download: (doc: DstoryDocument) => void = downloadStory
+let downloadBackup: (library: Library) => void = downloadLibrary
+
+/** Pour les tests : remplace le téléchargement de la sauvegarde. */
+export const setLibraryDownloader = (next: (library: Library) => void) => {
+  downloadBackup = next
+}
 
 /** Pour les tests : remplace le téléchargement (pas d'accès au DOM). */
 export const setStoryDownloader = (next: (doc: DstoryDocument) => void) => {
@@ -145,12 +170,16 @@ export const useStoryStore = create<StoryState>()((set, get) => {
     loadToken: 0,
     stories: [],
     folders: [],
+    backup: { lastBackup: null, firstUse: null, snoozedUntil: null },
+    persisted: null,
+    setPersisted: (persisted) => set({ persisted }),
     lastSavedKey: '',
     applying: false,
     notice: null,
     clearNotice: () => set({ notice: null }),
 
     init: () => {
+      repository.markFirstUse()
       const currentId = repository.getCurrentId()
       const current = currentId ? repository.loadStory(currentId) : null
       if (current?.ok) apply(current.value, current.repairs)
@@ -164,7 +193,23 @@ export const useStoryStore = create<StoryState>()((set, get) => {
           return { ...summary, error: loaded.ok ? null : loaded.error }
         }),
         folders: repository.listFolders(),
+        backup: repository.getBackupInfo(),
       }),
+
+    exportLibrary: () => {
+      if (get().meta) get().saveNow()
+      const exported = repository.exportLibrary()
+      if (!exported.ok) return exported
+      downloadBackup(exported.value.library)
+      repository.setLastBackup(new Date(exported.value.library.exportedAt))
+      get().refresh()
+      return { ok: true, value: { skipped: exported.value.skipped } }
+    },
+
+    snoozeBackupReminder: () => {
+      repository.snoozeBackup(new Date(Date.now() + BACKUP_REMINDER_DAYS * 24 * 3600 * 1000))
+      set({ backup: repository.getBackupInfo() })
+    },
 
     open: (id) => {
       if (id === get().meta?.id) return true
@@ -217,6 +262,23 @@ export const useStoryStore = create<StoryState>()((set, get) => {
     },
 
     importFile: async (file, folderId) => {
+      const library = await readLibraryFile(file)
+      if (library) {
+        if (!library.ok) return { status: 'error', error: library.error }
+        // La story ouverte est enregistrée d'abord, pour comparer la version la plus récente.
+        get().saveNow()
+        const merged = repository.importLibrary(library.library)
+        if (!merged.ok) return { status: 'error', error: merged.error }
+        // Story ouverte mise à jour par la sauvegarde : on recharge sa nouvelle version.
+        const currentId = get().meta?.id
+        const reloaded = currentId ? repository.loadStory(currentId) : null
+        if (reloaded?.ok && reloaded.value.updatedAt !== get().meta?.updatedAt) {
+          apply(reloaded.value, reloaded.repairs)
+        } else {
+          get().refresh()
+        }
+        return { status: 'library', summary: merged.value, skipped: library.skipped }
+      }
       const parsed = await readStoryFile(file)
       if (!parsed.ok) return { status: 'error', error: parsed.error }
       const existing = repository.listStories().find((story) => story.id === parsed.document.id)

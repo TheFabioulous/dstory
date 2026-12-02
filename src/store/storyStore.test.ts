@@ -4,7 +4,13 @@ import { serializeStory } from '../persistence/storyFile'
 import { createStoryRepository, type StoryRepository } from '../persistence/storyRepository'
 import { MemoryStorage } from '../test/memoryStorage'
 import { useDiagramStore } from './diagramStore'
-import { setStoryDownloader, setStoryRepository, useStoryStore } from './storyStore'
+import { buildLibrary, serializeLibrary, type Library } from '../persistence/library'
+import {
+  setLibraryDownloader,
+  setStoryDownloader,
+  setStoryRepository,
+  useStoryStore,
+} from './storyStore'
 
 const story = () => useStoryStore.getState()
 const diagram = () => useDiagramStore.getState()
@@ -220,6 +226,45 @@ describe('storyStore', () => {
       expect(story().meta?.id).toBe(kept)
       expect(story().stories.map((s) => s.id)).not.toContain(inFolder)
       expect(story().folders).toEqual([])
+    })
+  })
+
+  describe('sauvegarde de bibliothèque', () => {
+    it('télécharge toute la bibliothèque et note la date de sauvegarde', () => {
+      story().init()
+      let downloaded: Library | null = null
+      setLibraryDownloader((library) => (downloaded = library))
+      diagram().addElement('actor', 'person', { x: 0, y: 0 })
+      const result = story().exportLibrary()
+      expect(result.ok).toBe(true)
+      expect(downloaded!.stories).toHaveLength(1)
+      // La modification en cours est incluse (la story est enregistrée avant l'export).
+      expect(downloaded!.stories[0].document.actors).toHaveLength(1)
+      expect(story().backup.lastBackup).toBe(downloaded!.exportedAt)
+    })
+
+    it('restaure par « Importer un fichier » et recharge la story ouverte si elle est plus récente', async () => {
+      story().init()
+      const current = story().meta!
+      const newer = {
+        ...emptyDocument('Version sauvegardée'),
+        id: current.id,
+        createdAt: current.createdAt,
+        updatedAt: '2099-01-01T00:00:00.000Z',
+      }
+      const extra = emptyDocument('Autre')
+      const file = new File(
+        [serializeLibrary(buildLibrary([{ document: newer }, { document: extra }], []))],
+        'dstory-library-2026-12-02.dstory-library.json',
+      )
+      const result = await story().importFile(file)
+      expect(result).toEqual({
+        status: 'library',
+        summary: { added: 1, updated: 1, unchanged: 0, foldersAdded: 0 },
+        skipped: 0,
+      })
+      expect(story().meta?.title).toBe('Version sauvegardée')
+      expect(story().stories.map((s) => s.title)).toContain('Autre')
     })
   })
 })
