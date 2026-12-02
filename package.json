@@ -13,6 +13,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "typecheck": "tsc -b",
     "check": "pnpm lint && pnpm test && pnpm build"
   },
