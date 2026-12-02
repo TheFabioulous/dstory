@@ -51,6 +51,7 @@ const activitySchema = z.object({
   number: z.number().int().min(1).nullable(),
   label: z.string(),
   bend: z.object({ along: z.number().min(0).max(1), offset: z.number() }).optional(),
+  color: z.enum(COLOR_KEYS).optional(),
 })
 
 const groupSchema = z.object({
@@ -275,6 +276,7 @@ export function toDocument(
       number: edge.data?.number ?? null,
       label: edge.data?.label ?? '',
       ...(edge.data?.bend ? { bend: { ...edge.data.bend } } : {}),
+      ...(edge.data?.color ? { color: edge.data.color } : {}),
     })),
     groups: nodes.filter(isGroup).map((node) => {
       const { x, y, width, height } = nodeRect(node)
@@ -322,6 +324,7 @@ export function fromDocument(doc: DstoryDocument): {
           label: a.label,
           number: a.number,
           ...(a.bend ? { bend: a.bend } : {}),
+          ...(a.color ? { color: a.color } : {}),
         }),
       ),
       ...doc.associations.map((a) => createAssociationEdge(a.id, a.from, a.to)),

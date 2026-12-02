@@ -60,6 +60,7 @@ export const egonStory = {
         text: 'À valider',
         x: 600,
         y: 300,
+        pickedColor: '#f59e0b',
         width: 100,
         height: 30,
       },

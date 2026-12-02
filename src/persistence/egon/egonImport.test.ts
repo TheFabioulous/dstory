@@ -90,7 +90,7 @@ describe('import egon', () => {
       '1 activité ignorée (pas entre un acteur et un objet, ou élément manquant).',
     )
     expect(repairs).toContain('1 liaison ignorée (seules les liaisons d’annotation sont reprises).')
-    expect(repairs).toContain('Couleurs des activités et annotations non reprises.')
+    expect(repairs).toContain('Couleurs des annotations non reprises.')
   })
 
   it('reprend les couleurs des éléments et des groupes (couleur de palette la plus proche)', () => {
@@ -101,6 +101,7 @@ describe('import egon', () => {
     expect(byId.shape_appel).toBe('red')
     expect(byId.shape_client).toBeUndefined()
     expect(document.groups[0].color).toBe('blue')
+    expect(document.activities.find((a) => a.id === 'connection_1')?.color).toBe('green')
   })
 
   it('lit la story cachée dans un .egn.svg écrit comme egon (%3CDST%3E…%3C/DST%3E)', () => {

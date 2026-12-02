@@ -82,7 +82,10 @@ type DiagramState = {
   /** Change l'icône d'un élément (son type acteur / objet ne change pas), annulable. */
   setElementIcon: (id: string, icon: IconKey) => void
   setIconSet: (iconSet: IconSet) => void
-  /** Couleur des éléments et cadres parmi `ids` (`null` : couleur par défaut), annulable. */
+  /**
+   * Couleur des éléments, cadres et activités parmi `ids` (`null` : couleur par défaut), en une
+   * seule étape annulable. Les annotations n'ont pas de couleur.
+   */
   setNodeColor: (ids: string[], color: ColorKey | null) => void
   connect: (sourceId: string, targetId: string) => string | null
   /** Met à jour le verbe et le numéro (la courbure est conservée). */
@@ -321,20 +324,36 @@ export const useDiagramStore = create<DiagramState>()((set, get) => {
 
     setNodeColor: (ids, color) => {
       const wanted = new Set(ids)
-      const { nodes } = get()
-      const targets = nodes.filter(
-        (node) =>
-          wanted.has(node.id) &&
-          (isElement(node) || isGroup(node)) &&
-          (node.data.color ?? null) !== color,
+      const { nodes, edges } = get()
+      const nodeTargets = new Set(
+        nodes
+          .filter(
+            (node) =>
+              wanted.has(node.id) &&
+              (isElement(node) || isGroup(node)) &&
+              (node.data.color ?? null) !== color,
+          )
+          .map((node) => node.id),
       )
-      if (targets.length === 0) return
-      const changed = new Set(targets.map((node) => node.id))
+      const edgeTargets = new Set(
+        edges
+          .filter(
+            (edge) =>
+              wanted.has(edge.id) && isActivity(edge) && (edge.data?.color ?? null) !== color,
+          )
+          .map((edge) => edge.id),
+      )
+      if (nodeTargets.size === 0 && edgeTargets.size === 0) return
       commit({
         nodes: nodes.map((node) => {
-          if (!changed.has(node.id) || !(isElement(node) || isGroup(node))) return node
+          if (!nodeTargets.has(node.id) || !(isElement(node) || isGroup(node))) return node
           const { color: _previous, ...data } = node.data
           return { ...node, data: color ? { ...data, color } : data } as DiagramNode
+        }),
+        edges: edges.map((edge) => {
+          if (!edgeTargets.has(edge.id) || !isActivity(edge) || !edge.data) return edge
+          const { color: _previous, ...data } = edge.data
+          return { ...edge, data: color ? { ...data, color } : data }
         }),
       })
     },

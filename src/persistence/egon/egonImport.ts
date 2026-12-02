@@ -292,6 +292,7 @@ export function egonToDocument(raw: unknown, fileName: string, now = new Date())
       object.number != null && Number.isInteger(object.number) && object.number >= 1
         ? object.number
         : null
+    const color = nearestColor(object.pickedColor)
     const activity = {
       id: object.id,
       from: object.source!,
@@ -299,6 +300,7 @@ export function egonToDocument(raw: unknown, fileName: string, now = new Date())
       number,
       label: object.name?.trim() ?? '',
       ...(apex ? { bend: bendFromPoint(source.box, target.box, apex) } : {}),
+      ...(color ? { color } : {}),
     }
     activities.push(activity)
     if (number === null && source.kind === 'actor') pendingNumbers.push(activity)
@@ -325,12 +327,13 @@ export function egonToDocument(raw: unknown, fileName: string, now = new Date())
     warnings.push(i18n.t('egon.skippedConnections', { count: skippedConnections }))
   }
 
-  // Seuls les acteurs, objets et groupes ont une couleur dans DStory.
+  // Acteurs, objets, groupes et activités ont une couleur dans DStory ; pas les annotations.
   const uncolored = objects.filter(
     (object) =>
       !object.type.startsWith(ACTOR) &&
       !object.type.startsWith(WORK_OBJECT) &&
       object.type !== 'domainStory:group' &&
+      object.type !== 'domainStory:activity' &&
       nearestColor(object.pickedColor) !== null,
   )
   if (uncolored.length) {

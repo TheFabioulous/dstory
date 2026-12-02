@@ -46,6 +46,8 @@ export type ActivityData = {
   number: number | null
   /** Absent : tracé automatique. */
   bend?: Bend
+  /** Couleur du trait, de la pointe et de la pastille ; absente : couleur par défaut. */
+  color?: ColorKey
 }
 
 export type DiagramActivity = Edge<ActivityData, 'activity'>

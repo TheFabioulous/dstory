@@ -98,9 +98,10 @@ describe('document', () => {
     })
   })
 
-  it('conserve la couleur des éléments et des cadres, et refuse une couleur inconnue', () => {
+  it('conserve la couleur des éléments, cadres et activités, et refuse une couleur inconnue', () => {
     const doc = structuredClone(valid())
     doc.actors[0].color = 'red'
+    doc.activities[0].color = 'green'
     doc.groups.push({ id: 'g', label: 'G', x: 0, y: 0, width: 100, height: 80, color: 'teal' })
     const parsed = parseDocument(JSON.parse(JSON.stringify(doc)))
     expect(parsed.ok).toBe(true)

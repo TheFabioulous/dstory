@@ -471,3 +471,18 @@ describe('couleurs', () => {
     expect(colorOf(a)).toBe('green')
   })
 })
+
+describe('couleurs des activités', () => {
+  beforeEach(() => store().reset())
+
+  it('colore une activité avec des éléments, en une seule étape annulable', () => {
+    const a = store().addElement('actor', 'person', { x: 0, y: 0 })
+    const d = store().addElement('workObject', 'document', { x: 200, y: 0 })
+    const e = store().connect(a, d)!
+    store().setNodeColor([a, e], 'violet')
+    const activity = store().edges.find((edge) => edge.id === e)
+    expect(activity?.data).toMatchObject({ color: 'violet', number: 1 })
+    store().undo()
+    expect(store().edges.find((edge) => edge.id === e)?.data?.color).toBeUndefined()
+  })
+})

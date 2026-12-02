@@ -9,7 +9,16 @@ import { useTranslation } from 'react-i18next'
  * Bouton « Couleur » des barres d'outils : pastilles de la palette, plus « Aucune ».
  * `current` : couleur commune des nœuds (mise en avant), `undefined` si elles diffèrent.
  */
-export function ColorButton({ ids, current }: { ids: string[]; current?: ColorKey | null }) {
+export function ColorButton({
+  ids,
+  current,
+  size = 'md',
+}: {
+  ids: string[]
+  current?: ColorKey | null
+  /** Taille du bouton : `xs` à côté du verbe d'une activité. */
+  size?: 'xs' | 'md'
+}) {
   const { t } = useTranslation()
   const setNodeColor = useDiagramStore((state) => state.setNodeColor)
   const [opened, setOpened] = useState(false)
@@ -24,12 +33,12 @@ export function ColorButton({ ids, current }: { ids: string[]; current?: ColorKe
       <Popover.Target>
         <Tooltip label={t('color.button')} disabled={opened}>
           <ActionIcon
-            variant="default"
-            size="md"
+            variant={size === 'xs' ? 'subtle' : 'default'}
+            size={size}
             aria-label={t('color.button')}
             onClick={() => setOpened((open) => !open)}
           >
-            <Palette size={16} />
+            <Palette size={size === 'xs' ? 12 : 16} />
           </ActionIcon>
         </Tooltip>
       </Popover.Target>

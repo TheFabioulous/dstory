@@ -24,6 +24,8 @@ import {
 } from './floating'
 import { useTranslation } from 'react-i18next'
 import { useReadOnly } from '../app/readOnly'
+import { COLORS } from '../model/colors'
+import { ColorButton } from './ColorButton'
 
 /** Distance entre le bord de l'élément source et le centre de la pastille de numéro. */
 const NUMBER_OFFSET = 16
@@ -213,10 +215,43 @@ export function ActivityEdge({
     transform: `translate(-50%, -50%) translate(${x}px, ${y}px)`,
   })
   const labelClass = 'nodrag nopan pointer-events-auto absolute z-[1001]'
+  const color = data.color ? COLORS[data.color] : null
+  // Activité colorée : sa propre pointe de flèche, même forme que celle de React Flow, colorée par
+  // classes (le thème clair / sombre s'applique, y compris à l'export). Les marqueurs de React Flow
+  // nommés d'après leur couleur donneraient des identifiants illisibles dans `url(#…)`.
+  const arrowId = `dstory-arrow-${id}`
 
   return (
     <>
-      <BaseEdge id={id} path={path} markerEnd={markerEnd} />
+      {color && (
+        <defs>
+          <marker
+            id={arrowId}
+            className="react-flow__arrowhead"
+            markerWidth={18}
+            markerHeight={18}
+            viewBox="-10 -10 20 20"
+            markerUnits="strokeWidth"
+            orient="auto-start-reverse"
+            refX={0}
+            refY={0}
+          >
+            <polyline
+              className={color.arrowClass}
+              strokeWidth={1}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              points="-5,-4 0,0 -5,4 -5,-4"
+            />
+          </marker>
+        </defs>
+      )}
+      <BaseEdge
+        id={id}
+        path={path}
+        markerEnd={color ? `url(#${arrowId})` : markerEnd}
+        className={color?.strokeClass}
+      />
       <EdgeLabelRenderer>
         {data.number !== null && !editing && (
           <div
@@ -225,7 +260,7 @@ export function ActivityEdge({
             onDoubleClick={editHere}
             className={`${labelClass} rounded-full ${ring}`}
           >
-            <Badge circle size="md">
+            <Badge circle size="md" className={color?.badgeClass}>
               {data.number}
             </Badge>
           </div>
@@ -254,6 +289,12 @@ export function ActivityEdge({
                 aria-label={t('canvas.bendHandle')}
                 className="size-3 rounded-full bg-blue-500"
               />
+            )}
+            {selected && !editing && !readOnly && (
+              // Ne déclenche pas le glisser de courbure du libellé.
+              <div onPointerDown={(event) => event.stopPropagation()}>
+                <ColorButton ids={[id]} current={data.color ?? null} size="xs" />
+              </div>
             )}
             {selected && !editing && !readOnly && data.bend && (
               <Tooltip label={t('canvas.autoBend')}>

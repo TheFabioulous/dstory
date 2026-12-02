@@ -293,7 +293,7 @@ export const fr = {
     skippedConnections_one: '1 liaison ignorée (seules les liaisons d’annotation sont reprises).',
     skippedConnections_other:
       '{{count}} liaisons ignorées (seules les liaisons d’annotation sont reprises).',
-    uncoloredLinks: 'Couleurs des activités et annotations non reprises.',
+    uncoloredLinks: 'Couleurs des annotations non reprises.',
     invalidElements_one: '1 élément illisible ignoré.',
     invalidElements_other: '{{count}} éléments illisibles ignorés.',
   },
