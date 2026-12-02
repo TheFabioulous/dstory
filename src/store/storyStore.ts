@@ -1,4 +1,9 @@
 import { create } from 'zustand'
+import {
+  cleanCharacteristics,
+  hasCharacteristics,
+  type Characteristics,
+} from '../model/characteristics'
 import i18n from '../i18n'
 import {
   emptyDocument,
@@ -36,7 +41,11 @@ export type ImportResult =
   | { status: 'library'; summary: LibraryMergeSummary; skipped: number }
   | { status: 'error'; error: string }
   | { status: 'conflict'; document: DstoryDocument; repairs: string[]; existingTitle: string }
-export type StoryEntry = StorySummary & { error: string | null }
+/** Story de la liste ; ses caractéristiques servent aux pastilles. */
+export type StoryEntry = StorySummary & {
+  error: string | null
+  characteristics?: Characteristics
+}
 
 type StoryState = {
   /** Story ouverte dans l'éditeur. */
@@ -83,6 +92,8 @@ type StoryState = {
   open: (id: string) => boolean
   /** Nouvelle story, rangée dans `folderId` (dossier ouvert dans la liste) s'il est donné. */
   create: (folderId?: string | null) => void
+  /** Caractéristiques de la story ouverte (enregistrées avec elle ; vides : retirées). */
+  setCharacteristics: (characteristics: Characteristics) => void
   rename: (id: string, title: string) => void
   duplicate: (id: string) => void
   remove: (id: string) => void
@@ -145,11 +156,17 @@ export const useStoryStore = create<StoryState>()((set, get) => {
   ) => {
     set({ applying: true })
     useDiagramStore.getState().load(fromDocument(doc))
-    const { id, title, createdAt, updatedAt } = doc
+    const { id, title, createdAt, updatedAt, characteristics } = doc
     set((state) => ({
       applying: false,
       shared: null,
-      meta: { id, title, createdAt, updatedAt },
+      meta: {
+        id,
+        title,
+        createdAt,
+        updatedAt,
+        ...(characteristics ? { characteristics } : {}),
+      },
       status: 'saved',
       error: null,
       loadToken: state.loadToken + 1,
@@ -207,7 +224,15 @@ export const useStoryStore = create<StoryState>()((set, get) => {
       set({
         stories: repository.listStories().map((summary) => {
           const loaded = repository.loadStory(summary.id)
-          return { ...summary, error: loaded.ok ? null : loaded.error }
+          return loaded.ok
+            ? {
+                ...summary,
+                error: null,
+                ...(loaded.value.characteristics
+                  ? { characteristics: loaded.value.characteristics }
+                  : {}),
+              }
+            : { ...summary, error: loaded.error }
         }),
         folders: repository.listFolders(),
         backup: repository.getBackupInfo(),
@@ -299,6 +324,16 @@ export const useStoryStore = create<StoryState>()((set, get) => {
       const saved = repository.saveStory(doc, folderId)
       apply(doc)
       if (!saved.ok) set({ status: 'error', error: saved.error })
+    },
+
+    setCharacteristics: (characteristics) => {
+      const { meta, shared } = get()
+      if (!meta || shared) return
+      const clean = cleanCharacteristics(characteristics)
+      const { characteristics: _previous, ...rest } = meta
+      set({
+        meta: hasCharacteristics(clean) ? { ...rest, characteristics: clean } : rest,
+      })
     },
 
     rename: (id, title) => {
@@ -450,6 +485,7 @@ export const useStoryStore = create<StoryState>()((set, get) => {
         title: doc.title,
         updatedAt: doc.updatedAt,
         ...(folderId ? { folderId } : {}),
+        ...(doc.characteristics ? { characteristics: doc.characteristics } : {}),
         error: null,
       }
       set((state) => ({

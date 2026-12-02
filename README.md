@@ -2,7 +2,7 @@
 
 **DStory** is a modeling tool for _Domain Storytelling_, a Domain-Driven Design technique that tells a business process as a sequence of pictured sentences: an actor performs an activity on a work object, step by step. Inspired by [egon.io](https://egon.io), it runs entirely in the browser, with no account and no server.
 
-Draw actors and work objects from a customizable palette, and connect them with numbered activities that form the story. Group elements in frames, add annotations, and color actors, work objects, frames and activities. Replay mode plays the story back step by step, so you can tell it during a workshop.
+Draw actors and work objects from a customizable palette, and connect them with numbered activities that form the story. Group elements in frames, add annotations, and color actors, work objects, frames and activities. Describe each story's scope (granularity: coarse or fine; point in time: as-is or to-be; purity: pure or digitalized) and the sentences that start and end it. Replay mode plays the story back step by step, from its start sentence to its end sentence, so you can tell it during a workshop.
 
 Editing is built for speed: copy/paste, create a connected element by dropping an arrow on empty space, alignment, snap-to-grid, undo. Stories are saved automatically in the browser and can be organized into folders; the whole library can be backed up to a single file and restored (merged) later, with a reminder when the last backup gets old. Share them by link (the story is compressed into the link itself, never sent to a server; the recipient previews it read-only and can save it to their library) or as `.dstory.json` files, export them as PNG or SVG images, and import egon.io files (`.egn`, `.egn.svg`, `.dst`).
 

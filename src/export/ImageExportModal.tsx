@@ -16,11 +16,13 @@ import {
   type ImageOptions,
   type ImageTheme,
 } from './imageExport'
+import { hasCharacteristics } from '../model/characteristics'
+import { useStoryStore } from '../store/storyStore'
 import { useImageExport } from './useImageExport'
 
 type Props = { opened: boolean; onClose: () => void }
 
-type SavedChoices = Pick<ImageOptions, 'format' | 'transparent'>
+type SavedChoices = Pick<ImageOptions, 'format' | 'transparent'> & { caption?: boolean }
 
 export function ImageExportModal({ opened, onClose }: Props) {
   // Format et fond : mémorisés pour la prochaine fois (confort par utilisateur).
@@ -34,7 +36,18 @@ export function ImageExportModal({ opened, onClose }: Props) {
   const [chosenTheme, setChosenTheme] = useState<ImageTheme | null>(null)
   const theme = chosenTheme ?? screenTheme
 
-  const options: ImageOptions = { format: saved.format, transparent: saved.transparent, theme }
+  const options: ImageOptions = {
+    format: saved.format,
+    transparent: saved.transparent,
+    caption: saved.caption ?? DEFAULT_IMAGE_OPTIONS.caption,
+    theme,
+  }
+  // L'option d'encart n'est proposée que si la story a des caractéristiques.
+  const withCharacteristics = useStoryStore((state) =>
+    hasCharacteristics(
+      state.shared ? state.shared.document.characteristics : state.meta?.characteristics,
+    ),
+  )
   const { exportImage, busy } = useImageExport()
   const [error, setError] = useState<string | null>(null)
   const { t } = useTranslation()
@@ -94,6 +107,14 @@ export function ImageExportModal({ opened, onClose }: Props) {
               ]}
             />
           </div>
+          {withCharacteristics && (
+            <Switch
+              label={t('imageExport.includeCharacteristics')}
+              description={t('imageExport.includeCharacteristicsHint')}
+              checked={options.caption}
+              onChange={(event) => update({ caption: event.currentTarget.checked })}
+            />
+          )}
           <Switch
             label={t('imageExport.transparent')}
             description={t('imageExport.transparentHint')}

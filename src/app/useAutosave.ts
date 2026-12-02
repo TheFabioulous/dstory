@@ -22,7 +22,11 @@ export function startAutosave(delay = AUTOSAVE_DELAY) {
 
   const stopDiagram = useDiagramStore.subscribe(check)
   const stopStory = useStoryStore.subscribe((state, previous) => {
-    if (state.meta?.title !== previous.meta?.title) check()
+    if (
+      state.meta?.title !== previous.meta?.title ||
+      state.meta?.characteristics !== previous.meta?.characteristics
+    )
+      check()
   })
   // localStorage est synchrone : on peut enregistrer sans retenir la fermeture de la page.
   const onUnload = () => {

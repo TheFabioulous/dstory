@@ -30,6 +30,7 @@ import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Folder } from '../persistence/storyRepository'
 import { useStoryStore, type ImportResult, type StoryEntry } from '../store/storyStore'
+import { CharacteristicBadges } from '../app/CharacteristicBadges'
 import { BackupSection } from './BackupSection'
 import { ShareModal } from './ShareModal'
 import { relativeTime } from './relativeTime'
@@ -387,7 +388,10 @@ export function StoriesDrawer({ opened, onClose }: Props) {
                       story.error ? (
                         <span className="text-red-600 dark:text-red-400">{story.error}</span>
                       ) : (
-                        relativeTime(story.updatedAt)
+                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          {relativeTime(story.updatedAt)}
+                          <CharacteristicBadges characteristics={story.characteristics} size="xs" />
+                        </span>
                       )
                     }
                     active={story.id === currentId}

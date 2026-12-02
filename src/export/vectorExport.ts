@@ -1,5 +1,5 @@
 import { elementToSVG } from 'dom-to-svg'
-import { imageFrame, type ImageOptions } from './imageExport'
+import { imageFrame, type ImageCaption, type ImageOptions } from './imageExport'
 import type { Rect } from '../model/geometry'
 import { canvasColorResolver, hexifySvgColors } from './hexColors'
 import { renderInThemedFrame } from './themedFrame'
@@ -15,9 +15,11 @@ export async function renderVectorSvg(
   viewport: HTMLElement,
   bounds: Rect,
   options: ImageOptions,
+  caption: ImageCaption | null = null,
 ): Promise<{ svg: string; width: number; height: number }> {
   const frame = imageFrame(bounds)
-  const themed = await renderInThemedFrame(viewport, frame, options.theme)
+  const themed = await renderInThemedFrame(viewport, frame, options.theme, caption)
+  const height = themed.height
   try {
     // Zone de capture illimitée : dom-to-svg ignore un <svg> dont la boîte ne croise pas la zone.
     // Or React Flow dessine chaque flèche dans un <svg> ancré à l'origine du diagramme : une story
@@ -25,10 +27,10 @@ export async function renderVectorSvg(
     const everything = new DOMRect(-UNBOUNDED / 2, -UNBOUNDED / 2, UNBOUNDED, UNBOUNDED)
     const svgDocument = elementToSVG(themed.root, { keepLinks: false, captureArea: everything })
     const svg = svgDocument.documentElement
-    svg.setAttribute('viewBox', `0 0 ${frame.width} ${frame.height}`)
+    svg.setAttribute('viewBox', `0 0 ${frame.width} ${height}`)
     removeOverflowMasks(svg)
     svg.setAttribute('width', String(frame.width))
-    svg.setAttribute('height', String(frame.height))
+    svg.setAttribute('height', String(height))
     if (!options.transparent) {
       const rect = svgDocument.createElementNS('http://www.w3.org/2000/svg', 'rect')
       rect.setAttribute('width', '100%')
@@ -41,7 +43,7 @@ export async function renderVectorSvg(
     return {
       svg: new XMLSerializer().serializeToString(svgDocument),
       width: frame.width,
-      height: frame.height,
+      height,
     }
   } finally {
     themed.dispose()
@@ -78,7 +80,12 @@ export async function svgToPng(svg: string, width: number, height: number): Prom
 }
 
 /** Image finale (data URL) au format demandé. */
-export async function exportVector(viewport: HTMLElement, bounds: Rect, options: ImageOptions) {
-  const { svg, width, height } = await renderVectorSvg(viewport, bounds, options)
+export async function exportVector(
+  viewport: HTMLElement,
+  bounds: Rect,
+  options: ImageOptions,
+  caption: ImageCaption | null = null,
+) {
+  const { svg, width, height } = await renderVectorSvg(viewport, bounds, options, caption)
   return options.format === 'svg' ? svgDataUrl(svg) : svgToPng(svg, width, height)
 }

@@ -1,16 +1,31 @@
 import type { XYPosition } from '@xyflow/react'
+import type { Factor } from '../model/characteristics'
 import { nodeRect, type Rect } from '../model/geometry'
 import type { DiagramNode } from '../model/types'
 import { slugify } from '../persistence/storyFile'
 
 export type ImageFormat = 'png' | 'svg'
 export type ImageTheme = 'light' | 'dark'
-export type ImageOptions = { format: ImageFormat; theme: ImageTheme; transparent: boolean }
+export type ImageOptions = {
+  format: ImageFormat
+  theme: ImageTheme
+  transparent: boolean
+  /** Encart des caractéristiques en haut de l'image (si la story en a). */
+  caption: boolean
+}
 
 export const DEFAULT_IMAGE_OPTIONS: ImageOptions = {
   format: 'png',
   theme: 'light',
   transparent: false,
+  caption: true,
+}
+
+/** Contenu de l'encart (textes déjà traduits). */
+export type ImageCaption = {
+  title: string
+  badges: { factor: Factor; label: string }[]
+  lines: { label: string; text: string }[]
 }
 
 /** Marge autour du diagramme (px, à l'échelle 1). */

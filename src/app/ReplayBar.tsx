@@ -2,9 +2,11 @@ import { ActionIcon, Button, Paper, Text, Tooltip } from '@mantine/core'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useReplayStore } from '../store/replayStore'
+import type { Replay } from './useReplay'
 
-/** Barre d'étapes du replay (précédent / « Étape n / N » / suivant / quitter). */
-export function ReplayBar({ count }: { count: number }) {
+/** Barre d'étapes du replay (précédent / « Étape n / N », « Début », « Fin » / suivant / quitter). */
+export function ReplayBar({ replay }: { replay: Replay }) {
+  const { count } = replay
   const step = useReplayStore((state) => state.step)
   const next = useReplayStore((state) => state.next)
   const prev = useReplayStore((state) => state.prev)
@@ -24,7 +26,11 @@ export function ReplayBar({ count }: { count: number }) {
         </ActionIcon>
       </Tooltip>
       <Text size="sm" className="min-w-24 text-center font-medium" aria-live="polite">
-        {t('replay.step', { step, count })}
+        {replay.phase === 'start'
+          ? t('replay.start')
+          : replay.phase === 'end'
+            ? t('replay.end')
+            : t('replay.step', { step: replay.storyStep, count: replay.storyCount })}
       </Text>
       <Tooltip label={t('replay.nextHint')}>
         <ActionIcon

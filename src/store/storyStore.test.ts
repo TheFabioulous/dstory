@@ -318,4 +318,21 @@ describe('storyStore', () => {
       expect(reopened.ok && reopened.document.actors).toHaveLength(1)
     })
   })
+
+  describe('caractéristiques', () => {
+    it('les enregistre avec la story et les retire quand elles sont vides', () => {
+      story().init()
+      story().setCharacteristics({ granularity: 'coarse', start: '  Le client commande. ' })
+      expect(story().isDirty()).toBe(true)
+      story().saveNow()
+      const saved = repo.loadStory(story().meta!.id)
+      expect(saved.ok && saved.value.characteristics).toEqual({
+        granularity: 'coarse',
+        start: 'Le client commande.',
+      })
+      expect(story().stories[0].characteristics?.granularity).toBe('coarse')
+      story().setCharacteristics({ start: ' ' })
+      expect(story().meta?.characteristics).toBeUndefined()
+    })
+  })
 })

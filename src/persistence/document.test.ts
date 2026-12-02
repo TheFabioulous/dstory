@@ -115,6 +115,24 @@ describe('document', () => {
     expect(bad.ok).toBe(false)
   })
 
+  it('conserve les caractéristiques de la story, et refuse une valeur inconnue', () => {
+    const doc = {
+      ...structuredClone(valid()),
+      characteristics: {
+        granularity: 'coarse' as const,
+        time: 'toBe' as const,
+        purity: 'digitalized' as const,
+        start: 'Le client passe commande.',
+        end: 'Le matériel est livré.',
+      },
+    }
+    const parsed = parseDocument(JSON.parse(JSON.stringify(doc)))
+    expect(parsed.ok && parsed.document.characteristics).toEqual(doc.characteristics)
+    expect(
+      parseDocument({ ...JSON.parse(JSON.stringify(doc)), characteristics: { time: 'hier' } }).ok,
+    ).toBe(false)
+  })
+
   it('refuse ce qui n’est pas un document DStory', () => {
     expect(parseDocument(null)).toEqual({ ok: false, error: 'Ce n’est pas un document DStory.' })
     expect(parseDocument({ format: 'egon' }).ok).toBe(false)

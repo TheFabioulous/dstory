@@ -3,7 +3,37 @@ import { useReactFlow } from '@xyflow/react'
 import { useState } from 'react'
 import { useDiagramStore } from '../store/diagramStore'
 import { useStoryStore } from '../store/storyStore'
-import { contentBounds, downloadDataUrl, imageFileName, type ImageOptions } from './imageExport'
+import { factorValues, hasCharacteristics, type Characteristics } from '../model/characteristics'
+import {
+  contentBounds,
+  downloadDataUrl,
+  imageFileName,
+  type ImageCaption,
+  type ImageOptions,
+} from './imageExport'
+
+/** Encart de l'image : titre, caractéristiques et phrases, traduits dans la langue courante. */
+function imageCaption(title: string, characteristics: Characteristics): ImageCaption {
+  const line = (key: 'start' | 'end', text: string | undefined) =>
+    text?.trim()
+      ? [
+          {
+            label: i18n.t('imageExport.captionLabel', {
+              label: i18n.t(`characteristics.${key}`),
+            }),
+            text: text.trim(),
+          },
+        ]
+      : []
+  return {
+    title,
+    badges: factorValues(characteristics).map(([factor, value]) => ({
+      factor,
+      label: i18n.t(`characteristics.${value}`),
+    })),
+    lines: [...line('start', characteristics.start), ...line('end', characteristics.end)],
+  }
+}
 
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
 
@@ -27,9 +57,14 @@ export function useImageExport() {
       const bounds = contentBounds(viewport, useDiagramStore.getState().nodes, screenToFlowPosition)
       // Chargé à la demande : dom-to-svg (et postcss) n'alourdissent pas le démarrage.
       const { exportVector } = await import('./vectorExport')
-      const dataUrl = await exportVector(viewport, bounds, options)
       const { shared, meta } = useStoryStore.getState()
       const title = shared?.document.title ?? meta?.title ?? 'story'
+      const characteristics = shared ? shared.document.characteristics : meta?.characteristics
+      const caption =
+        options.caption && hasCharacteristics(characteristics)
+          ? imageCaption(title, characteristics!)
+          : null
+      const dataUrl = await exportVector(viewport, bounds, options, caption)
       downloadDataUrl(dataUrl, imageFileName(title, options.format))
       return null
     } catch (error) {

@@ -9,6 +9,7 @@ import {
   createGroupNode,
 } from '../model/factories'
 import { nodeRect } from '../model/geometry'
+import { GRANULARITIES, POINTS_IN_TIME, PURITIES } from '../model/characteristics'
 import { COLOR_KEYS } from '../model/colors'
 import { ICONS } from '../model/icons'
 import { DEFAULT_ICON_SET, normalizeIconSet, withUsedIcons, type IconSet } from '../model/iconSet'
@@ -37,6 +38,14 @@ const elementSchema = z.object({
   x: z.number(),
   y: z.number(),
   color: z.enum(COLOR_KEYS).optional(),
+})
+
+const characteristicsSchema = z.object({
+  granularity: z.enum(GRANULARITIES).optional(),
+  time: z.enum(POINTS_IN_TIME).optional(),
+  purity: z.enum(PURITIES).optional(),
+  start: z.string().optional(),
+  end: z.string().optional(),
 })
 
 const iconSetSchema = z.object({
@@ -87,6 +96,8 @@ export const documentSchema = z
     title: z.string(),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
+    /** Granularité, moment, pureté, phrases de début et de fin (facultatifs). */
+    characteristics: characteristicsSchema.optional(),
     actors: z.array(elementSchema),
     workObjects: z.array(elementSchema),
     activities: z.array(activitySchema),
@@ -142,7 +153,10 @@ export const documentSchema = z
   })
 
 export type DstoryDocument = z.infer<typeof documentSchema>
-export type DocumentMeta = Pick<DstoryDocument, 'id' | 'title' | 'createdAt' | 'updatedAt'>
+export type DocumentMeta = Pick<
+  DstoryDocument,
+  'id' | 'title' | 'createdAt' | 'updatedAt' | 'characteristics'
+>
 type ElementEntry = z.infer<typeof elementSchema>
 
 /** `repairs` : corrections appliquées automatiquement au chargement (messages pour l'utilisateur). */

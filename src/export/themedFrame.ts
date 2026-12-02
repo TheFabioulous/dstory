@@ -1,10 +1,13 @@
 import { bakeArrowheads } from './arrowheads'
-import { keepInImage, type ImageTheme } from './imageExport'
+import { keepInImage, type ImageCaption, type ImageTheme } from './imageExport'
+import { FACTOR_BADGE_CLASSES } from '../model/characteristics'
 
 export type ThemedFrame = {
   document: Document
-  /** Conteneur `.react-flow` de la copie, à la taille de l'image. */
+  /** Contenu de l'image : l'encart éventuel, puis le conteneur `.react-flow` de la copie. */
   root: HTMLElement
+  /** Hauteur totale de l'image (encart compris). */
+  height: number
   /** Couleur de fond du thème (celle du `body` Mantine). */
   background: string
   dispose: () => void
@@ -22,12 +25,14 @@ export async function renderInThemedFrame(
   viewport: HTMLElement,
   frame: { width: number; height: number; transform: string },
   theme: ImageTheme,
+  caption: ImageCaption | null = null,
 ): Promise<ThemedFrame> {
   const iframe = document.createElement('iframe')
   iframe.setAttribute('aria-hidden', 'true')
   iframe.tabIndex = -1
   iframe.width = String(frame.width)
-  iframe.height = String(frame.height)
+  // Place pour un encart (sa hauteur réelle est mesurée une fois mis en page).
+  iframe.height = String(frame.height + (caption ? 600 : 0))
   // Hors écran (et non masquée : une iframe invisible n'a pas de mise en page fiable).
   iframe.className = 'pointer-events-none fixed top-0 -left-[100000px] border-0'
   document.body.appendChild(iframe)
@@ -56,17 +61,22 @@ export async function renderInThemedFrame(
     doc.body.className = 'm-0 bg-transparent'
 
     const root = doc.createElement('div')
+    root.className = 'flex flex-col bg-transparent'
+    root.setAttribute('style', `width:${frame.width}px`)
+    if (caption) root.appendChild(captionElement(doc, caption))
+    const diagram = doc.createElement('div')
     // bg-transparent : React Flow peint son propre fond sur `.react-flow` ; le fond de l'image est
     // ajouté séparément (ou omis s'il est transparent).
-    root.className = `react-flow ${theme} relative overflow-hidden bg-transparent`
-    root.setAttribute('style', `width:${frame.width}px;height:${frame.height}px`)
+    diagram.className = `react-flow ${theme} relative shrink-0 overflow-hidden bg-transparent`
+    diagram.setAttribute('style', `width:${frame.width}px;height:${frame.height}px`)
+    root.appendChild(diagram)
     const clone = doc.importNode(viewport, true) as HTMLElement
     clone.style.transform = frame.transform
     // Retire ce qui n'a rien à faire dans l'image (poignées, redimensionnement…).
     clone.querySelectorAll<HTMLElement>('*').forEach((element) => {
       if (!keepInImage(element)) element.remove()
     })
-    root.appendChild(clone)
+    diagram.appendChild(clone)
     doc.body.appendChild(root)
 
     await doc.fonts?.ready
@@ -77,7 +87,7 @@ export async function renderInThemedFrame(
     const background =
       win.getComputedStyle(doc.documentElement).getPropertyValue('--mantine-color-body').trim() ||
       (theme === 'dark' ? '#242424' : '#ffffff')
-    return { document: doc, root, background, dispose }
+    return { document: doc, root, height: root.offsetHeight, background, dispose }
   } catch (error) {
     dispose()
     throw error
@@ -118,4 +128,36 @@ export function splitWrappedText(root: HTMLElement) {
     })
     text.replaceWith(fragment)
   }
+}
+
+/** Encart en haut de l'image : titre, pastilles des caractéristiques, début et fin. */
+function captionElement(doc: Document, caption: ImageCaption) {
+  const box = doc.createElement('div')
+  box.className = 'flex flex-col gap-2 px-8 pt-6 pb-2 font-sans text-gray-800 dark:text-gray-100'
+  const title = doc.createElement('div')
+  title.className = 'text-xl font-semibold'
+  title.textContent = caption.title
+  box.appendChild(title)
+  if (caption.badges.length) {
+    const badges = doc.createElement('div')
+    badges.className = 'flex flex-wrap gap-1.5'
+    for (const badge of caption.badges) {
+      const pill = doc.createElement('span')
+      pill.className = `rounded-full px-2.5 py-0.5 text-xs font-semibold ${FACTOR_BADGE_CLASSES[badge.factor]}`
+      pill.textContent = badge.label
+      badges.appendChild(pill)
+    }
+    box.appendChild(badges)
+  }
+  for (const line of caption.lines) {
+    const row = doc.createElement('div')
+    row.className = 'text-sm'
+    const label = doc.createElement('span')
+    label.className = 'font-semibold'
+    // Le libellé porte sa ponctuation (« Début : » / « Start: »).
+    label.textContent = line.label
+    row.append(label, doc.createTextNode(line.text))
+    box.appendChild(row)
+  }
+  return box
 }

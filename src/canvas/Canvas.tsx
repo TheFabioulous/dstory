@@ -28,6 +28,7 @@ import { AnnotationNode } from './AnnotationNode'
 import { AssociationEdge } from './AssociationEdge'
 import { useReadOnly } from '../app/readOnly'
 import { SharedBanner } from '../app/SharedBanner'
+import { StoryCharacteristics } from '../app/StoryCharacteristics'
 import { DropPicker } from './DropPicker'
 import { ElementNode } from './ElementNode'
 import { FrameDrawer } from './FrameDrawer'
@@ -197,9 +198,24 @@ export function Canvas() {
           size={snapToGrid ? 1.5 : 1}
         />
         <SharedBanner />
+        <StoryCharacteristics />
         {replay.active && (
-          <Panel position="bottom-center">
-            <ReplayBar count={replay.count} />
+          <Panel position="bottom-center" className="flex flex-col items-center gap-2">
+            {/* Début / fin du récit : la phrase, bien lisible, au-dessus de la barre. */}
+            {replay.sentence && (
+              <Paper
+                shadow="md"
+                withBorder
+                role="status"
+                className="max-w-xl px-5 py-3 text-center"
+              >
+                <Text size="xs" c="dimmed" className="font-semibold uppercase">
+                  {replay.phase === 'start' ? t('replay.start') : t('replay.end')}
+                </Text>
+                <Text size="lg">{replay.sentence}</Text>
+              </Paper>
+            )}
+            <ReplayBar replay={replay} />
           </Panel>
         )}
         {editable && <SelectionToolbar />}
