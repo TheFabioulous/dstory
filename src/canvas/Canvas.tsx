@@ -26,6 +26,8 @@ import { useStoryStore } from '../store/storyStore'
 import { ActivityEdge } from './ActivityEdge'
 import { AnnotationNode } from './AnnotationNode'
 import { AssociationEdge } from './AssociationEdge'
+import { useReadOnly } from '../app/readOnly'
+import { SharedBanner } from '../app/SharedBanner'
 import { DropPicker } from './DropPicker'
 import { ElementNode } from './ElementNode'
 import { FrameDrawer } from './FrameDrawer'
@@ -131,7 +133,7 @@ export function Canvas() {
       className: view.currentEdges.has(edge.id) ? CURRENT_EDGE_CLASS : undefined,
     }))
   }, [edges, replay.view])
-  const editable = !replay.active
+  const editable = !useReadOnly()
 
   const onDragOver = (event: DragEvent) => {
     if (!editable || !event.dataTransfer.types.includes(ICON_DRAG_MIME)) return
@@ -194,6 +196,7 @@ export function Canvas() {
           gap={snapToGrid ? GRID_SIZE : 20}
           size={snapToGrid ? 1.5 : 1}
         />
+        <SharedBanner />
         {replay.active && (
           <Panel position="bottom-center">
             <ReplayBar count={replay.count} />

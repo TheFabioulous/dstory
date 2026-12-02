@@ -22,6 +22,7 @@ import {
   FolderPlus,
   Pencil,
   Plus,
+  Share2,
   Trash2,
   Upload,
 } from 'lucide-react'
@@ -30,6 +31,7 @@ import { useTranslation } from 'react-i18next'
 import type { Folder } from '../persistence/storyRepository'
 import { useStoryStore, type ImportResult, type StoryEntry } from '../store/storyStore'
 import { BackupSection } from './BackupSection'
+import { ShareModal } from './ShareModal'
 import { relativeTime } from './relativeTime'
 
 type Props = { opened: boolean; onClose: () => void }
@@ -184,6 +186,8 @@ export function StoriesDrawer({ opened, onClose }: Props) {
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<StoryEntry | null>(null)
   const [deletingFolder, setDeletingFolder] = useState<Folder | null>(null)
+  /** Story dont on affiche le lien de partage. */
+  const [sharingId, setSharingId] = useState<string | null>(null)
   const exportStory = useStoryStore((state) => state.exportStory)
   const importFile = useStoryStore((state) => state.importFile)
   const importReplace = useStoryStore((state) => state.importReplace)
@@ -423,6 +427,12 @@ export function StoriesDrawer({ opened, onClose }: Props) {
                         >
                           {t('common.export')}
                         </Menu.Item>
+                        <Menu.Item
+                          leftSection={<Share2 size={14} />}
+                          onClick={() => setSharingId(story.id)}
+                        >
+                          {t('share.copyLink')}
+                        </Menu.Item>
                       </>
                     )}
                     <Menu.Sub>
@@ -503,6 +513,12 @@ export function StoriesDrawer({ opened, onClose }: Props) {
           </Button>
         </div>
       </Modal>
+
+      <ShareModal
+        opened={sharingId !== null}
+        onClose={() => setSharingId(null)}
+        storyId={sharingId ?? undefined}
+      />
 
       <DeleteFolderModal
         folder={deletingFolder}

@@ -2,16 +2,16 @@ import { Text, Textarea } from '@mantine/core'
 import type { NodeProps } from '@xyflow/react'
 import type { DiagramAnnotation } from '../model/types'
 import { useDiagramStore } from '../store/diagramStore'
-import { useReplayStore } from '../store/replayStore'
 import { NodeHandles } from './NodeHandles'
 import { useInlineEdit } from './useInlineEdit'
 import { useTranslation } from 'react-i18next'
+import { useReadOnly } from '../app/readOnly'
 
 /** Note libre, reliable (trait pointillé) à un élément ou un groupe. */
 export function AnnotationNode({ id, data, selected }: NodeProps<DiagramAnnotation>) {
   const { t } = useTranslation()
   const setNodeText = useDiagramStore((state) => state.setNodeText)
-  const replaying = useReplayStore((state) => state.active)
+  const readOnly = useReadOnly()
   const edit = useInlineEdit(data.text, (value) =>
     setNodeText(id, value.trim() || t('defaults.note')),
   )
@@ -19,7 +19,7 @@ export function AnnotationNode({ id, data, selected }: NodeProps<DiagramAnnotati
   return (
     <div
       data-testid="annotation-node"
-      onDoubleClick={replaying ? undefined : edit.start}
+      onDoubleClick={readOnly ? undefined : edit.start}
       className={`group w-[180px] rounded-sm border-l-2 border-gray-500 py-1 pl-2 dark:border-gray-400 ${
         selected ? 'ring-2 ring-blue-500' : ''
       }`}

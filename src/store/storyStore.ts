@@ -6,8 +6,10 @@ import {
   toDocument,
   type DocumentMeta,
   type DstoryDocument,
+  type ParseResult,
 } from '../persistence/document'
 import { BACKUP_REMINDER_DAYS, type Library } from '../persistence/library'
+import { decodeStory, encodeStory, shareUrl } from '../persistence/shareLink'
 import {
   downloadLibrary,
   downloadStory,
@@ -44,6 +46,19 @@ type StoryState = {
   /** Incrémenté à chaque ouverture : le canvas recadre la vue. */
   loadToken: number
   stories: StoryEntry[]
+  /**
+   * Story ouverte depuis un lien de partage : affichée en lecture seule, hors bibliothèque
+   * (rien n'est enregistré tant que l'utilisateur ne l'ajoute pas).
+   */
+  shared: { document: DstoryDocument; repairs: string[] } | null
+  /** Affiche la story d'un lien de partage (la story courante est d'abord enregistrée). */
+  viewShared: (token: string) => Promise<ParseResult>
+  /** Ajoute la story partagée à la bibliothèque (copie si elle y est déjà) et l'ouvre. */
+  saveShared: () => void
+  /** Quitte l'aperçu et rouvre la story de la bibliothèque. */
+  closeShared: () => void
+  /** Lien de partage d'une story (par défaut celle affichée, aperçu compris). */
+  createShareLink: (id?: string) => Promise<Result<string>>
   /** Dates de sauvegarde, pour l'indication et le rappel. */
   backup: BackupInfo
   /** Le navigateur s'engage à ne pas effacer les données de lui-même (`null` : inconnu). */
@@ -133,6 +148,7 @@ export const useStoryStore = create<StoryState>()((set, get) => {
     const { id, title, createdAt, updatedAt } = doc
     set((state) => ({
       applying: false,
+      shared: null,
       meta: { id, title, createdAt, updatedAt },
       status: 'saved',
       error: null,
@@ -169,6 +185,7 @@ export const useStoryStore = create<StoryState>()((set, get) => {
     error: null,
     loadToken: 0,
     stories: [],
+    shared: null,
     folders: [],
     backup: { lastBackup: null, firstUse: null, snoozedUntil: null },
     persisted: null,
@@ -196,6 +213,62 @@ export const useStoryStore = create<StoryState>()((set, get) => {
         backup: repository.getBackupInfo(),
       }),
 
+    viewShared: async (token) => {
+      const parsed = await decodeStory(token)
+      if (!parsed.ok) return parsed
+      get().saveNow()
+      set({ applying: true })
+      useDiagramStore.getState().load(fromDocument(parsed.document))
+      set((state) => ({
+        applying: false,
+        shared: { document: parsed.document, repairs: parsed.repairs },
+        loadToken: state.loadToken + 1,
+      }))
+      return parsed
+    },
+
+    saveShared: () => {
+      const { shared } = get()
+      if (!shared) return
+      const now = new Date().toISOString()
+      const exists = repository.listStories().some((story) => story.id === shared.document.id)
+      // Déjà dans la bibliothèque (lien de sa propre story, ou reçu deux fois) : on ajoute une copie.
+      const document = exists
+        ? { ...shared.document, id: crypto.randomUUID(), createdAt: now, updatedAt: now }
+        : shared.document
+      const saved = repository.saveStory(document)
+      apply(document, shared.repairs)
+      if (!saved.ok) set({ status: 'error', error: saved.error })
+    },
+
+    closeShared: () => {
+      if (!get().shared) return
+      const currentId = get().meta?.id
+      const current = currentId ? repository.loadStory(currentId) : null
+      if (current?.ok) apply(current.value, current.repairs)
+      else openMostRecent()
+    },
+
+    createShareLink: async (id) => {
+      const { shared, meta } = get()
+      let document: DstoryDocument
+      if (!id && shared) {
+        document = shared.document
+      } else {
+        const storyId = id ?? meta?.id
+        if (!storyId) return { ok: false, error: i18n.t('errors.storyNotFound') }
+        if (storyId === meta?.id) get().saveNow()
+        const loaded = repository.loadStory(storyId)
+        if (!loaded.ok) return loaded
+        document = loaded.value
+      }
+      try {
+        return { ok: true, value: shareUrl(await encodeStory(document), window.location) }
+      } catch {
+        return { ok: false, error: i18n.t('share.failed') }
+      }
+    },
+
     exportLibrary: () => {
       if (get().meta) get().saveNow()
       const exported = repository.exportLibrary()
@@ -212,7 +285,7 @@ export const useStoryStore = create<StoryState>()((set, get) => {
     },
 
     open: (id) => {
-      if (id === get().meta?.id) return true
+      if (id === get().meta?.id && !get().shared) return true
       const loaded = repository.loadStory(id)
       if (!loaded.ok) return false
       get().saveNow()
@@ -347,7 +420,9 @@ export const useStoryStore = create<StoryState>()((set, get) => {
     },
 
     isDirty: () => {
-      const { meta, lastSavedKey } = get()
+      const { meta, lastSavedKey, shared } = get()
+      // Pendant l'aperçu d'une story partagée, le diagramme n'est pas celui de `meta`.
+      if (shared) return false
       return meta !== null && contentKey(currentDocument(meta)) !== lastSavedKey
     },
 
@@ -356,8 +431,8 @@ export const useStoryStore = create<StoryState>()((set, get) => {
     },
 
     saveNow: () => {
-      const { meta } = get()
-      if (!meta) return
+      const { meta, shared } = get()
+      if (!meta || shared) return
       if (!get().isDirty() && get().status !== 'error') {
         set({ status: 'saved' })
         return

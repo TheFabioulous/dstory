@@ -2,8 +2,8 @@ import { Button, Notification, Text } from '@mantine/core'
 import { DatabaseBackup } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { needsBackupReminder } from '../persistence/library'
-import { useReplayStore } from '../store/replayStore'
 import { useStoryStore } from '../store/storyStore'
+import { useReadOnly } from './readOnly'
 
 /**
  * Rappel discret de sauvegarde : des stories ont changé et la dernière sauvegarde (ou la première
@@ -15,13 +15,13 @@ export function BackupReminder() {
   const backup = useStoryStore((state) => state.backup)
   const exportLibrary = useStoryStore((state) => state.exportLibrary)
   const snooze = useStoryStore((state) => state.snoozeBackupReminder)
-  const replaying = useReplayStore((state) => state.active)
+  const readOnly = useReadOnly()
 
   const due = needsBackupReminder({
     storiesUpdatedAt: stories.map((story) => story.updatedAt),
     ...backup,
   })
-  if (!due || replaying) return null
+  if (!due || readOnly) return null
 
   return (
     <Notification

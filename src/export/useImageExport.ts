@@ -28,7 +28,8 @@ export function useImageExport() {
       // Chargé à la demande : dom-to-svg (et postcss) n'alourdissent pas le démarrage.
       const { exportVector } = await import('./vectorExport')
       const dataUrl = await exportVector(viewport, bounds, options)
-      const title = useStoryStore.getState().meta?.title ?? 'story'
+      const { shared, meta } = useStoryStore.getState()
+      const title = shared?.document.title ?? meta?.title ?? 'story'
       downloadDataUrl(dataUrl, imageFileName(title, options.format))
       return null
     } catch (error) {

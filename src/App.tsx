@@ -7,6 +7,7 @@ import { Toolbar } from './app/Toolbar'
 import { StoryNotice } from './app/StoryNotice'
 import { useAutosave } from './app/useAutosave'
 import { useDocumentTitle } from './app/useDocumentTitle'
+import { useSharedLink } from './app/useSharedLink'
 import { useShortcuts } from './app/useShortcuts'
 import { Canvas } from './canvas/Canvas'
 import { Palette } from './palette/Palette'
@@ -16,6 +17,7 @@ function Shell() {
   useShortcuts()
   useAutosave()
   useDocumentTitle()
+  useSharedLink()
   const [storiesOpened, stories] = useDisclosure(false)
 
   return (

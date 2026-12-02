@@ -8,7 +8,10 @@ export function SaveIndicator() {
   const status = useStoryStore((state) => state.status)
   const error = useStoryStore((state) => state.error)
   const { t } = useTranslation()
+  // Aperçu d'une story partagée : rien n'est enregistré.
+  const viewingShared = useStoryStore((state) => state.shared !== null)
 
+  if (viewingShared) return null
   if (status === 'pending') {
     return (
       <div className="flex items-center gap-1 text-gray-500 dark:text-gray-400" role="status">

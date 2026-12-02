@@ -4,6 +4,7 @@ import { useDiagramStore } from '../store/diagramStore'
 import { useReplayStore } from '../store/replayStore'
 import { FRAGMENT_MIME, readFragmentText } from '../persistence/fragment'
 import { useStoryStore } from '../store/storyStore'
+import { isReadOnly } from './readOnly'
 import { useReplay } from './useReplay'
 
 /** Raccourcis globaux (ignorés pendant la saisie dans un champ). Suppr/Backspace sont gérés par React Flow. */
@@ -17,11 +18,11 @@ export function useShortcuts() {
   const prevStep = useReplayStore((state) => state.prev)
 
   useHotkeys([
-    // Pendant le replay, le diagramme est en lecture seule.
-    ['mod+Z', () => !replay.active && undo()],
-    ['mod+shift+Z', () => !replay.active && redo()],
-    ['mod+Y', () => !replay.active && redo()],
-    ['mod+D', () => !replay.active && useDiagramStore.getState().duplicateSelection()],
+    // Pendant le replay et l’aperçu d’une story partagée, le diagramme est en lecture seule.
+    ['mod+Z', () => !isReadOnly() && undo()],
+    ['mod+shift+Z', () => !isReadOnly() && redo()],
+    ['mod+Y', () => !isReadOnly() && redo()],
+    ['mod+D', () => !isReadOnly() && useDiagramStore.getState().duplicateSelection()],
     // preventDefault désactivé : hors replay, les flèches gardent leur rôle (déplacement au clavier).
     ['ArrowRight', () => replay.active && nextStep(replay.count), { preventDefault: false }],
     ['ArrowLeft', () => replay.active && prevStep(), { preventDefault: false }],
@@ -33,7 +34,7 @@ export function useShortcuts() {
   // Copier / couper / coller : événements du presse-papiers système (pas de demande d'autorisation),
   // ignorés pendant la saisie dans un champ et pendant le replay.
   useEffect(() => {
-    const ignored = () => useReplayStore.getState().active || isTyping(document.activeElement)
+    const ignored = () => isReadOnly() || isTyping(document.activeElement)
 
     const onCopy = (event: ClipboardEvent, cut: boolean) => {
       if (ignored() || !event.clipboardData) return

@@ -14,6 +14,7 @@ import {
   Maximize,
   Moon,
   Redo2,
+  Share2,
   Square,
   Sun,
   Undo2,
@@ -23,10 +24,12 @@ import {
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { LanguageMenu } from './LanguageMenu'
+import { useReadOnly } from './readOnly'
 import { Logo } from './Logo'
 import { useDiagramStore } from '../store/diagramStore'
 import { useDisclosure } from '@mantine/hooks'
 import { ImageExportModal } from '../export/ImageExportModal'
+import { ShareModal } from '../stories/ShareModal'
 import { usePreferencesStore } from '../store/preferencesStore'
 import { useReplayStore } from '../store/replayStore'
 import { SaveIndicator } from './SaveIndicator'
@@ -71,11 +74,13 @@ export function Toolbar({ onOpenStories }: { onOpenStories: () => void }) {
   const stopReplay = useReplayStore((state) => state.stop)
   const isEmpty = useDiagramStore((state) => state.nodes.length === 0)
   const [imageOpened, imageModal] = useDisclosure(false)
+  const [shareOpened, shareModal] = useDisclosure(false)
   const { setColorScheme } = useMantineColorScheme()
   const colorScheme = useComputedColorScheme('light')
   const snapToGrid = usePreferencesStore((state) => state.snapToGrid)
   const toggleSnapToGrid = usePreferencesStore((state) => state.toggleSnapToGrid)
   const { t } = useTranslation()
+  const readOnly = useReadOnly()
 
   return (
     <div className="flex h-full items-center justify-between px-4">
@@ -99,6 +104,7 @@ export function Toolbar({ onOpenStories }: { onOpenStories: () => void }) {
             disabled={replay.count === 0}
           />
         )}
+        <Tool label={t('share.button')} icon={Share2} onClick={shareModal.open} />
         <Tool
           label={t('toolbar.exportImage')}
           icon={ImageDown}
@@ -110,13 +116,13 @@ export function Toolbar({ onOpenStories }: { onOpenStories: () => void }) {
           label={t('toolbar.undo')}
           icon={Undo2}
           onClick={undo}
-          disabled={!canUndo || replay.active}
+          disabled={!canUndo || readOnly}
         />
         <Tool
           label={t('toolbar.redo')}
           icon={Redo2}
           onClick={redo}
-          disabled={!canRedo || replay.active}
+          disabled={!canRedo || readOnly}
         />
         <div className="mx-2 h-6 w-px bg-gray-300 dark:bg-gray-600" />
         <Tool label={t('toolbar.zoomOut')} icon={ZoomOut} onClick={() => zoomOut()} />
@@ -141,6 +147,7 @@ export function Toolbar({ onOpenStories }: { onOpenStories: () => void }) {
         <LanguageMenu />
       </div>
       <ImageExportModal opened={imageOpened} onClose={imageModal.close} />
+      <ShareModal opened={shareOpened} onClose={shareModal.close} />
     </div>
   )
 }

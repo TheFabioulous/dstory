@@ -9,6 +9,8 @@ import { useStoryStore } from '../store/storyStore'
  */
 export function StoryFolder({ onOpen }: { onOpen: () => void }) {
   const name = useStoryStore((state) => {
+    // Une story partagée n'est rangée dans aucun dossier.
+    if (state.shared) return undefined
     const folderId = state.stories.find((story) => story.id === state.meta?.id)?.folderId
     return folderId ? state.folders.find((folder) => folder.id === folderId)?.name : undefined
   })

@@ -11,7 +11,11 @@ export function StoryTitle() {
   const [draft, setDraft] = useState('')
   const settled = useRef(false)
   const { t } = useTranslation()
+  const sharedTitle = useStoryStore((state) => state.shared?.document.title)
 
+  // Aperçu d'une story partagée : son titre, non modifiable.
+  if (sharedTitle !== undefined)
+    return <Text className="max-w-72 min-w-24 truncate px-1 font-medium">{sharedTitle}</Text>
   if (!meta) return null
 
   const start = () => {

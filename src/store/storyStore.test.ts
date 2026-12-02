@@ -5,6 +5,7 @@ import { createStoryRepository, type StoryRepository } from '../persistence/stor
 import { MemoryStorage } from '../test/memoryStorage'
 import { useDiagramStore } from './diagramStore'
 import { buildLibrary, serializeLibrary, type Library } from '../persistence/library'
+import { encodeStory } from '../persistence/shareLink'
 import {
   setLibraryDownloader,
   setStoryDownloader,
@@ -265,6 +266,56 @@ describe('storyStore', () => {
       })
       expect(story().meta?.title).toBe('Version sauvegardée')
       expect(story().stories.map((s) => s.title)).toContain('Autre')
+    })
+  })
+
+  describe('story partagée par lien', () => {
+    const shared = () => ({
+      ...emptyDocument('Partagée'),
+      actors: [{ id: 'a', icon: 'person' as const, label: 'Client', x: 0, y: 0 }],
+    })
+
+    it('s’affiche en aperçu sans toucher à la bibliothèque, puis se ferme', async () => {
+      story().init()
+      const own = story().meta!
+      const doc = shared()
+      const result = await story().viewShared(await encodeStory(doc))
+      expect(result.ok).toBe(true)
+      expect(story().shared?.document.title).toBe('Partagée')
+      expect(diagram().nodes).toHaveLength(1)
+      // Rien n'est enregistré pendant l'aperçu, même en cas de modification.
+      expect(story().isDirty()).toBe(false)
+      story().saveNow()
+      expect(repo.listStories().map((s) => s.id)).toEqual([own.id])
+      story().closeShared()
+      expect(story().shared).toBeNull()
+      expect(story().meta?.id).toBe(own.id)
+      expect(diagram().nodes).toHaveLength(0)
+    })
+
+    it('s’enregistre dans la bibliothèque (en copie si elle y est déjà)', async () => {
+      story().init()
+      const doc = shared()
+      await story().viewShared(await encodeStory(doc))
+      story().saveShared()
+      expect(story().shared).toBeNull()
+      expect(story().meta?.id).toBe(doc.id)
+      expect(repo.listStories().map((s) => s.title)).toContain('Partagée')
+      await story().viewShared(await encodeStory(doc))
+      story().saveShared()
+      expect(story().meta?.id).not.toBe(doc.id)
+      expect(repo.listStories().filter((s) => s.title === 'Partagée')).toHaveLength(2)
+    })
+
+    it('crée le lien de la story ouverte, avec ses dernières modifications', async () => {
+      story().init()
+      diagram().addElement('actor', 'person', { x: 0, y: 0 })
+      const link = await story().createShareLink()
+      expect(link.ok).toBe(true)
+      if (!link.ok) return
+      const token = link.value.split('#story=')[1]
+      const reopened = await story().viewShared(token)
+      expect(reopened.ok && reopened.document.actors).toHaveLength(1)
     })
   })
 })

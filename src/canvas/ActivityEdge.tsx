@@ -11,7 +11,6 @@ import { RotateCcw } from 'lucide-react'
 import { useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react'
 import { isActivity, type ActivityData, type Bend, type DiagramActivity } from '../model/types'
 import { useDiagramStore } from '../store/diagramStore'
-import { useReplayStore } from '../store/replayStore'
 import {
   arcParams,
   bendFromPoint,
@@ -24,6 +23,7 @@ import {
   type Box,
 } from './floating'
 import { useTranslation } from 'react-i18next'
+import { useReadOnly } from '../app/readOnly'
 
 /** Distance entre le bord de l'élément source et le centre de la pastille de numéro. */
 const NUMBER_OFFSET = 16
@@ -181,9 +181,9 @@ export function ActivityEdge({
   const resetBend = useDiagramStore((state) => state.resetBend)
   const drag = useBendDrag(id, sourceBox, targetBox)
   // Pendant le replay : lecture seule (pas d'édition, de courbure ni de poignée).
-  const replaying = useReplayStore((state) => state.active)
+  const readOnly = useReadOnly()
   const editHere = () => {
-    if (!replaying) setEditingEdge(id)
+    if (!readOnly) setEditingEdge(id)
   }
   // Chaîne primitive « index/count/sens » : ne re-rend que si la place dans le groupe change.
   const place = useDiagramStore((state) => {
@@ -230,17 +230,17 @@ export function ActivityEdge({
             </Badge>
           </div>
         )}
-        {(editing || data.label || (selected && !replaying)) && (
+        {(editing || data.label || (selected && !readOnly)) && (
           <div
             data-testid="activity-label"
             style={at(labelX, labelY)}
             onDoubleClick={editHere}
-            {...(editing || replaying ? {} : drag)}
+            {...(editing || readOnly ? {} : drag)}
             className={`${labelClass} flex items-center gap-1 ${
               editing || data.label
                 ? `rounded-md bg-white px-1 py-0.5 dark:bg-neutral-900 ${ring}`
                 : ''
-            } ${editing || replaying ? '' : 'cursor-move'}`}
+            } ${editing || readOnly ? '' : 'cursor-move'}`}
           >
             {editing ? (
               <ActivityEditor id={id} data={data} />
@@ -255,7 +255,7 @@ export function ActivityEdge({
                 className="size-3 rounded-full bg-blue-500"
               />
             )}
-            {selected && !editing && !replaying && data.bend && (
+            {selected && !editing && !readOnly && data.bend && (
               <Tooltip label={t('canvas.autoBend')}>
                 <ActionIcon
                   size="xs"

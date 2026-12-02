@@ -5,8 +5,8 @@ import { useTranslation } from 'react-i18next'
 import { ICON_DRAG_MIME, ICONS, TOOLS, iconDragData, iconLabel, toolLabel } from '../model/icons'
 import type { ElementKind, IconKey } from '../model/types'
 import { useDiagramStore } from '../store/diagramStore'
-import { useReplayStore } from '../store/replayStore'
 import { IconSetModal } from './IconSetModal'
+import { useReadOnly } from '../app/readOnly'
 
 /**
  * `data` : contenu glissé vers le canvas (`actor:person`, `tool:group`…).
@@ -29,7 +29,7 @@ const iconEntries = (kind: ElementKind, keys: IconKey[]): PaletteEntry[] =>
 
 function PaletteItem({ item }: { item: PaletteEntry }) {
   // Pendant le replay, la palette est inactive (lecture seule).
-  const replaying = useReplayStore((state) => state.active)
+  const readOnly = useReadOnly()
   const onDragStart = (event: DragEvent) => {
     event.dataTransfer.setData(ICON_DRAG_MIME, item.data)
     event.dataTransfer.effectAllowed = 'copy'
@@ -40,13 +40,13 @@ function PaletteItem({ item }: { item: PaletteEntry }) {
       <ActionIcon
         variant={item.active ? 'filled' : 'light'}
         aria-pressed={item.onClick ? !!item.active : undefined}
-        onClick={replaying ? undefined : item.onClick}
+        onClick={readOnly ? undefined : item.onClick}
         size="lg"
         aria-label={item.label}
-        draggable={!replaying}
+        draggable={!readOnly}
         onDragStart={onDragStart}
         // Remplit sa cellule de grille (carré) : espacement régulier quelle que soit la largeur.
-        className={`aspect-square h-auto w-full ${replaying ? 'opacity-50' : 'cursor-grab'}`}
+        className={`aspect-square h-auto w-full ${readOnly ? 'opacity-50' : 'cursor-grab'}`}
       >
         <item.Icon size={22} strokeWidth={1.5} />
       </ActionIcon>
@@ -57,7 +57,7 @@ function PaletteItem({ item }: { item: PaletteEntry }) {
 export function Palette() {
   const iconSet = useDiagramStore((state) => state.iconSet)
   const { t } = useTranslation()
-  const replaying = useReplayStore((state) => state.active)
+  const readOnly = useReadOnly()
   const [configuring, setConfiguring] = useState(false)
   const drawingFrame = useDiagramStore((state) => state.drawingFrame)
   const startDrawingFrame = useDiagramStore((state) => state.startDrawingFrame)
@@ -109,7 +109,7 @@ export function Palette() {
                   color="gray"
                   size="sm"
                   aria-label={section.add}
-                  disabled={replaying}
+                  disabled={readOnly}
                   onClick={() => setConfiguring(true)}
                 >
                   <Plus size={14} />

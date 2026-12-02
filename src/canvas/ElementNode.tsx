@@ -10,8 +10,8 @@ import { NodeHandles } from './NodeHandles'
 import { FrameSelectionButton } from './SelectionToolbar'
 import type { DiagramElement } from '../model/types'
 import { useDiagramStore } from '../store/diagramStore'
-import { useReplayStore } from '../store/replayStore'
 import { useTranslation } from 'react-i18next'
+import { useReadOnly } from '../app/readOnly'
 
 export function ElementNode({ id, data, selected }: NodeProps<DiagramElement>) {
   const { t } = useTranslation()
@@ -29,7 +29,7 @@ export function ElementNode({ id, data, selected }: NodeProps<DiagramElement>) {
   const settled = useRef(false)
   const { Icon } = ICONS[data.icon]
 
-  const replaying = useReplayStore((state) => state.active)
+  const readOnly = useReadOnly()
 
   const startEditing = () => {
     settled.current = false
@@ -53,13 +53,13 @@ export function ElementNode({ id, data, selected }: NodeProps<DiagramElement>) {
   return (
     <div
       data-testid="element-node"
-      onDoubleClick={replaying ? undefined : startEditing}
+      onDoubleClick={readOnly ? undefined : startEditing}
       className={`group flex flex-col items-center gap-1 rounded-md p-2 ${
         selected ? 'ring-2 ring-blue-500' : ''
       }`}
     >
       <NodeToolbar
-        isVisible={selected && soleSelection && !editing && !replaying}
+        isVisible={selected && soleSelection && !editing && !readOnly}
         position={Position.Top}
       >
         <div className="flex gap-1">

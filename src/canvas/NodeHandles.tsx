@@ -2,7 +2,7 @@ import { Handle, Position, useConnection, useViewportStore } from '@xyflow/react
 import type { CSSProperties } from 'react'
 import { canConnect } from '../model/activities'
 import { useDiagramStore } from '../store/diagramStore'
-import { useReplayStore } from '../store/replayStore'
+import { useReadOnly } from '../app/readOnly'
 
 const HANDLES = [Position.Top, Position.Right, Position.Bottom, Position.Left]
 
@@ -23,7 +23,7 @@ const handleScale = (zoom: number) => Math.round(Math.min(Math.max(1 / zoom, 1),
  */
 export function NodeHandles({ id, selected }: { id: string; selected: boolean }) {
   const scale = useViewportStore((state) => handleScale(state.transform[2]))
-  const replaying = useReplayStore((state) => state.active)
+  const readOnly = useReadOnly()
   // Source de la liaison en cours : glisser depuis une poignée, ou mode « Connecter ».
   const dragSourceId = useConnection((connection) =>
     connection.inProgress ? connection.fromNode.id : null,
@@ -36,7 +36,7 @@ export function NodeHandles({ id, selected }: { id: string; selected: boolean })
     const self = state.nodes.find((node) => node.id === id)
     return !canConnect(source, self)
   })
-  const hidden = invalidTarget || replaying
+  const hidden = invalidTarget || readOnly
 
   return HANDLES.map((position) => (
     <Handle
