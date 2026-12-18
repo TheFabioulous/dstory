@@ -45,6 +45,11 @@ describe('import egon', () => {
     })
   })
 
+  it('reprend les descriptions egon comme définitions du dictionnaire', () => {
+    const { document } = convert()
+    expect(document.definitions).toEqual({ client: 'Personne qui commande du matériel.' })
+  })
+
   it('reprend groupes et annotations (coin haut-gauche)', () => {
     const { document } = convert()
     expect(document.groups).toEqual([

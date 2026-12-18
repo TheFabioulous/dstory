@@ -116,6 +116,15 @@ describe('document', () => {
     expect(bad.ok).toBe(false)
   })
 
+  it('conserve les définitions du dictionnaire', () => {
+    const doc = { ...structuredClone(valid()), definitions: { commande: 'Demande d’achat.' } }
+    const parsed = parseDocument(JSON.parse(JSON.stringify(doc)))
+    expect(parsed.ok && parsed.document.definitions).toEqual({ commande: 'Demande d’achat.' })
+    expect(toDocument({ ...meta, definitions: doc.definitions }, [], []).definitions).toEqual(
+      doc.definitions,
+    )
+  })
+
   it('conserve les caractéristiques de la story, et refuse une valeur inconnue', () => {
     const doc = {
       ...structuredClone(valid()),

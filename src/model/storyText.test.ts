@@ -112,6 +112,37 @@ describe('storyText', () => {
   })
 })
 
+describe('dictionnaire et définitions', () => {
+  it('donne à chaque entrée sa définition, et l’ajoute au texte', () => {
+    const glossary = storyGlossary(nodes, { commande: 'Demande d’achat du client.' })
+    expect(glossary.workObjects[0]).toEqual({
+      name: 'Commande',
+      icon: 'document',
+      definition: 'Demande d’achat du client.',
+    })
+    const steps = [{ step: 1, sentences: ['Client passe Commande.'] }]
+    expect(storyText({ title: 'T', steps, glossary }, true)).toBe(
+      [
+        '# T',
+        '',
+        '1. Client passe Commande.',
+        '',
+        '## Dictionnaire',
+        '',
+        '- **Commande** : Demande d’achat du client.',
+        '',
+      ].join('\n'),
+    )
+    expect(storyText({ title: 'T', steps, glossary }, false)).toContain(
+      'Dictionnaire\nCommande : Demande d’achat du client.',
+    )
+    // Sans définition, pas de section.
+    expect(storyText({ title: 'T', steps, glossary: storyGlossary(nodes) }, true)).not.toContain(
+      'Dictionnaire',
+    )
+  })
+})
+
 describe('storyGlossary', () => {
   it('acteurs et objets triés par nom, sans doublon, avec icône et couleur', () => {
     const copy = actor('client2', 'Client')

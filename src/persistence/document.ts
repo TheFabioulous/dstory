@@ -99,6 +99,8 @@ export const documentSchema = z
     updatedAt: z.iso.datetime(),
     /** Granularité, moment, pureté, phrases de début et de fin (facultatifs). */
     characteristics: characteristicsSchema.optional(),
+    /** Définitions du dictionnaire, par nom en minuscules (cf. model/definitions). */
+    definitions: z.record(z.string(), z.string()).optional(),
     actors: z.array(elementSchema),
     workObjects: z.array(elementSchema),
     activities: z.array(activitySchema),
@@ -156,7 +158,7 @@ export const documentSchema = z
 export type DstoryDocument = z.infer<typeof documentSchema>
 export type DocumentMeta = Pick<
   DstoryDocument,
-  'id' | 'title' | 'createdAt' | 'updatedAt' | 'characteristics'
+  'id' | 'title' | 'createdAt' | 'updatedAt' | 'characteristics' | 'definitions'
 >
 type ElementEntry = z.infer<typeof elementSchema>
 

@@ -139,12 +139,12 @@ test.describe('texte de la story', () => {
     // À gauche, le dictionnaire : acteurs et objets triés par nom.
     const glossary = modal.getByRole('region', { name: 'Dictionnaire' })
     await expect(glossary.getByRole('list', { name: 'Acteurs' }).getByRole('listitem')).toHaveText([
-      'Client',
-      'Vendeur',
+      /^Client/,
+      /^Vendeur/,
     ])
     await expect(
       glossary.getByRole('list', { name: 'Objets de travail' }).getByRole('listitem'),
-    ).toHaveText(['Commande', 'Facture'])
+    ).toHaveText([/^Commande/, /^Facture/])
 
     await modal.getByRole('button', { name: 'Copier le texte' }).click()
     await expect(modal.getByRole('button', { name: 'Texte copié' })).toBeVisible()
@@ -178,7 +178,96 @@ test.describe('texte de la story', () => {
     await expect(modal.getByRole('list', { name: 'Étapes' }).getByRole('listitem')).toHaveText([
       'Client demande Devis.',
     ])
-    await expect(modal.getByRole('list', { name: 'Objets de travail' })).toHaveText('Devis')
+    await expect(modal.getByRole('list', { name: 'Objets de travail' })).toContainText('Devis')
+  })
+})
+
+test.describe('définitions du dictionnaire', () => {
+  async function define(page: Page, name: string, text: string) {
+    const modal = page.getByRole('dialog', { name: 'Texte de la story' })
+    await modal.getByRole('button', { name: `Ajouter une définition à ${name}` }).click()
+    const field = modal.getByRole('textbox', { name: `Définition de ${name}` })
+    await field.fill(text)
+    await field.press('Enter')
+    return modal
+  }
+
+  test('saisit une définition, la retrouve partout et la conserve', async ({ page }) => {
+    await loadCommande(page)
+    await page.getByRole('button', { name: 'Texte de la story' }).click()
+    const modal = await define(page, 'Commande', 'Demande d’achat validée par le client.')
+    const commande = modal
+      .getByRole('list', { name: 'Objets de travail' })
+      .getByRole('listitem')
+      .first()
+    await expect(commande).toContainText('Demande d’achat validée par le client.')
+
+    // Dans le Markdown, en fin de texte.
+    const download = page.waitForEvent('download')
+    await modal.getByRole('button', { name: 'Télécharger en Markdown' }).click()
+    const markdown = await readFile((await (await download).path())!, 'utf8')
+    expect(markdown).toContain(
+      '## Dictionnaire\n\n- **Commande** : Demande d’achat validée par le client.',
+    )
+
+    // Modifiable, puis Échap annule sans fermer la fenêtre.
+    await commande.hover()
+    await modal.getByRole('button', { name: 'Modifier la définition de Commande' }).click()
+    await modal.getByRole('textbox', { name: 'Définition de Commande' }).fill('Brouillon')
+    await page.keyboard.press('Escape')
+    await expect(modal).toBeVisible()
+    await expect(commande).toContainText('Demande d’achat validée par le client.')
+    await page.keyboard.press('Escape')
+
+    // En infobulle sur le canvas, et conservée au rechargement.
+    await waitSaved(page)
+    await page.reload()
+    await element(page, 'Commande').getByText('Commande').hover()
+    await expect(page.getByRole('tooltip')).toHaveText('Demande d’achat validée par le client.')
+  })
+
+  test('se saisit et se modifie sous les icônes de l’élément sélectionné', async ({ page }) => {
+    await loadCommande(page)
+    await element(page, 'Facture').click()
+    await page.getByRole('button', { name: 'Ajouter une définition à Facture' }).click()
+    const field = page.getByRole('textbox', { name: 'Définition de Facture' })
+    await field.fill('Montant dû par le client.')
+    await field.press('Enter')
+    const current = page.getByRole('button', { name: 'Modifier la définition de Facture' })
+    await expect(current).toHaveText('Montant dû par le client.')
+
+    // Un clic sur la définition la modifie ; Suppr pendant la saisie n'efface pas l'élément.
+    await current.click()
+    await field.press('End')
+    await field.press('Backspace')
+    await field.pressSequentially(' (TTC).')
+    await field.press('Enter')
+    await expect(current).toHaveText('Montant dû par le client (TTC).')
+    await expect(elements(page)).toHaveCount(4)
+
+    await page.getByRole('button', { name: 'Texte de la story' }).click()
+    await expect(page.getByRole('dialog', { name: 'Texte de la story' })).toContainText(
+      'Montant dû par le client (TTC).',
+    )
+  })
+
+  test('voyage avec le lien de partage, en lecture seule', async ({ page, browser }) => {
+    await loadCommande(page)
+    await page.getByRole('button', { name: 'Texte de la story' }).click()
+    await define(page, 'Client', 'Celui qui a besoin du matériel.')
+    await page.keyboard.press('Escape')
+    await page.getByRole('banner').getByRole('button', { name: 'Partager' }).click()
+    const link = await page.getByRole('textbox', { name: 'Lien de partage' }).inputValue()
+
+    const other = await browser.newPage({ locale: 'fr-FR' })
+    await other.goto(link)
+    await element(other, 'Client').getByText('Client').hover()
+    await expect(other.getByRole('tooltip')).toHaveText('Celui qui a besoin du matériel.')
+    await other.getByRole('button', { name: 'Texte de la story' }).click()
+    const modal = other.getByRole('dialog', { name: 'Texte de la story' })
+    await expect(modal).toContainText('Celui qui a besoin du matériel.')
+    await expect(modal.getByRole('button', { name: /définition/ })).toHaveCount(0)
+    await other.close()
   })
 })
 

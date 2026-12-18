@@ -319,6 +319,19 @@ describe('storyStore', () => {
     })
   })
 
+  describe('définitions du dictionnaire', () => {
+    it('les enregistre avec la story, en retire une vidée', () => {
+      story().init()
+      story().setDefinition('Commande', ' Demande d’achat. ')
+      expect(story().isDirty()).toBe(true)
+      story().saveNow()
+      const saved = repo.loadStory(story().meta!.id)
+      expect(saved.ok && saved.value.definitions).toEqual({ commande: 'Demande d’achat.' })
+      story().setDefinition('commande', '')
+      expect(story().meta?.definitions).toBeUndefined()
+    })
+  })
+
   describe('caractéristiques', () => {
     it('les enregistre avec la story et les retire quand elles sont vides', () => {
       story().init()

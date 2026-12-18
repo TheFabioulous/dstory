@@ -4,6 +4,7 @@ import {
   hasCharacteristics,
   type Characteristics,
 } from '../model/characteristics'
+import { withDefinition } from '../model/definitions'
 import i18n from '../i18n'
 import {
   emptyDocument,
@@ -94,6 +95,8 @@ type StoryState = {
   create: (folderId?: string | null) => void
   /** Caractéristiques de la story ouverte (enregistrées avec elle ; vides : retirées). */
   setCharacteristics: (characteristics: Characteristics) => void
+  /** Définition d'un nom du dictionnaire (texte vide : retirée), enregistrée avec la story. */
+  setDefinition: (name: string, text: string) => void
   rename: (id: string, title: string) => void
   duplicate: (id: string) => void
   remove: (id: string) => void
@@ -156,7 +159,7 @@ export const useStoryStore = create<StoryState>()((set, get) => {
   ) => {
     set({ applying: true })
     useDiagramStore.getState().load(fromDocument(doc))
-    const { id, title, createdAt, updatedAt, characteristics } = doc
+    const { id, title, createdAt, updatedAt, characteristics, definitions } = doc
     set((state) => ({
       applying: false,
       shared: null,
@@ -166,6 +169,7 @@ export const useStoryStore = create<StoryState>()((set, get) => {
         createdAt,
         updatedAt,
         ...(characteristics ? { characteristics } : {}),
+        ...(definitions && Object.keys(definitions).length ? { definitions } : {}),
       },
       status: 'saved',
       error: null,
@@ -334,6 +338,14 @@ export const useStoryStore = create<StoryState>()((set, get) => {
       set({
         meta: hasCharacteristics(clean) ? { ...rest, characteristics: clean } : rest,
       })
+    },
+
+    setDefinition: (name, text) => {
+      const { meta, shared } = get()
+      if (!meta || shared) return
+      const definitions = withDefinition(meta.definitions, name, text)
+      const { definitions: _previous, ...rest } = meta
+      set({ meta: Object.keys(definitions).length ? { ...rest, definitions } : rest })
     },
 
     rename: (id, title) => {

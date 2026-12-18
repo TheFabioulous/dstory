@@ -13,6 +13,7 @@ export const egonStory = {
         id: 'shape_client',
         type: 'domainStory:actorPerson',
         name: 'Client',
+        description: 'Personne qui commande du matériel.',
         x: 100,
         y: 100,
         pickedColor: 'black',

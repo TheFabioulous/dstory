@@ -24,7 +24,8 @@ export function startAutosave(delay = AUTOSAVE_DELAY) {
   const stopStory = useStoryStore.subscribe((state, previous) => {
     if (
       state.meta?.title !== previous.meta?.title ||
-      state.meta?.characteristics !== previous.meta?.characteristics
+      state.meta?.characteristics !== previous.meta?.characteristics ||
+      state.meta?.definitions !== previous.meta?.definitions
     )
       check()
   })

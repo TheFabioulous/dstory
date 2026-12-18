@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { bendFromPoint, type Box } from '../../canvas/floating'
 import i18n from '../../i18n'
 import { nearestColor, type ColorKey } from '../../model/colors'
+import { definitionOf, withDefinition, type Definitions } from '../../model/definitions'
 import { EGON_ICONS, FALLBACK_ICON } from '../../model/icons'
 import {
   DEFAULT_ICON_SET,
@@ -47,6 +48,8 @@ const businessObjectSchema = z
     target: z.string().nullish(),
     waypoints: z.array(pointSchema.extend({ original: pointSchema.nullish() })).nullish(),
     pickedColor: z.string().nullish(),
+    /** Définition du dictionnaire egon. */
+    description: z.string().nullish(),
   })
   .passthrough()
 type BusinessObject = z.infer<typeof businessObjectSchema>
@@ -219,6 +222,7 @@ export function egonToDocument(raw: unknown, fileName: string, now = new Date())
 
   // Acteurs et objets.
   const elements = new Map<string, Element>()
+  let definitions: Definitions = {}
   const unknownIcons = new Map<string, number>()
   for (const object of objects) {
     const kind: ElementKind | null = object.type.startsWith(ACTOR)
@@ -243,6 +247,11 @@ export function egonToDocument(raw: unknown, fileName: string, now = new Date())
       // Couleur egon (hex libre) ramenée à la plus proche de la palette ; noir : par défaut.
       color: nearestColor(object.pickedColor),
     })
+    // Dictionnaire egon : la première description d'un nom devient sa définition.
+    const description = object.description?.trim()
+    if (label && description && !definitionOf(definitions, label)) {
+      definitions = withDefinition(definitions, label, description)
+    }
   }
   if (unknownIcons.size) {
     const list = [...unknownIcons].map(([name, count]) => `${name} (${count})`).join(', ')
@@ -370,6 +379,7 @@ export function egonToDocument(raw: unknown, fileName: string, now = new Date())
     associations,
     // Jeu egon (sinon celui par défaut), complété des icônes utilisées par la story.
     iconSet: withUsedIcons(content.iconSet ?? DEFAULT_ICON_SET, [...elements.values()]),
+    ...(Object.keys(definitions).length ? { definitions } : {}),
   }
 
   // Même validation (et mêmes réparations) qu’une story DStory.

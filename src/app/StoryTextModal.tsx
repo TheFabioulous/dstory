@@ -9,6 +9,9 @@ import { downloadText, slugify } from '../persistence/storyFile'
 import { useDiagramStore } from '../store/diagramStore'
 import { useStoryStore } from '../store/storyStore'
 import { CharacteristicBadges } from './CharacteristicBadges'
+import { DefinitionField } from './DefinitionField'
+import { useReadOnly } from './readOnly'
+import { useDefinitions } from './useDefinitions'
 
 /**
  * La story racontée en phrases (à droite : à lire, copier ou télécharger en Markdown), avec le
@@ -35,14 +38,15 @@ function StoryTextContent() {
     state.shared ? state.shared.document.characteristics : state.meta?.characteristics,
   )
   const steps = useMemo(() => storySteps(nodes, edges), [nodes, edges])
-  const glossary = useMemo(() => storyGlossary(nodes), [nodes])
-  const input = { title, characteristics, steps }
+  const definitions = useDefinitions()
+  const glossary = useMemo(() => storyGlossary(nodes, definitions), [nodes, definitions])
+  const input = { title, characteristics, steps, glossary }
   const start = characteristics?.start?.trim()
   const end = characteristics?.end?.trim()
 
   return (
     <Stack gap="md">
-      <div className="grid grid-cols-[minmax(12rem,1fr)_2fr] gap-4">
+      <div className="grid grid-cols-[minmax(14rem,1fr)_1.4fr] gap-4">
         <section
           aria-label={t('storyText.glossary')}
           className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto rounded-md border border-gray-200 p-4 dark:border-gray-700"
@@ -110,7 +114,7 @@ function StoryTextContent() {
   )
 }
 
-/** Une section du dictionnaire : chaque nom avec son icône (et sa couleur). */
+/** Une section du dictionnaire : chaque nom avec son icône (et sa couleur), et sa définition. */
 function Glossary({ label, entries }: { label: string; entries: GlossaryEntry[] }) {
   if (!entries.length) return null
   return (
@@ -118,22 +122,33 @@ function Glossary({ label, entries }: { label: string; entries: GlossaryEntry[] 
       <Text size="xs" c="dimmed" className="font-semibold uppercase">
         {label}
       </Text>
-      <ul aria-label={label} className="flex flex-col gap-1">
-        {entries.map(({ name, icon, color }) => {
-          const { Icon } = ICONS[icon]
-          return (
-            <li key={`${icon}|${name}`} className="flex items-center gap-2 text-sm">
-              <Icon
-                size={18}
-                aria-hidden
-                className={`shrink-0 ${color ? COLORS[color].iconClass : 'text-gray-700 dark:text-gray-200'}`}
-              />
-              <span className="min-w-0 break-words">{name}</span>
-            </li>
-          )
-        })}
+      <ul aria-label={label} className="flex flex-col gap-2">
+        {entries.map((entry) => (
+          <GlossaryItem key={`${entry.icon}|${entry.name}`} entry={entry} />
+        ))}
       </ul>
     </div>
+  )
+}
+
+/** Un nom du dictionnaire, avec sa définition (un clic dessus la modifie). */
+function GlossaryItem({ entry: { name, icon, color, definition } }: { entry: GlossaryEntry }) {
+  const readOnly = useReadOnly()
+  const { Icon } = ICONS[icon]
+  return (
+    <li className="flex flex-col gap-0.5 text-sm">
+      <div className="flex items-center gap-2">
+        <Icon
+          size={18}
+          aria-hidden
+          className={`shrink-0 ${color ? COLORS[color].iconClass : 'text-gray-700 dark:text-gray-200'}`}
+        />
+        <span className="min-w-0 font-medium break-words">{name}</span>
+      </div>
+      <div className="ps-[26px]">
+        <DefinitionField name={name} definition={definition} editable={!readOnly} pencil />
+      </div>
+    </li>
   )
 }
 

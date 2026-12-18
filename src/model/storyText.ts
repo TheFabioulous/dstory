@@ -1,6 +1,7 @@
 import i18n from '../i18n'
 import { factorValues, type Characteristics } from './characteristics'
 import type { ColorKey } from './colors'
+import { definitionOf, type Definitions } from './definitions'
 import { iconLabel, type IconKey } from './icons'
 import { replaySteps } from './replay'
 import {
@@ -82,14 +83,17 @@ export function storySteps(nodes: DiagramNode[], edges: DiagramEdge[]): StorySte
     .map(([step, sentences]) => ({ step, sentences }))
 }
 
-/** Entrée du dictionnaire : un nom, son icône et sa couleur (celles de sa première occurrence). */
-export type GlossaryEntry = { name: string; icon: IconKey; color?: ColorKey }
+/**
+ * Entrée du dictionnaire : un nom, son icône et sa couleur (celles de sa première occurrence), et
+ * sa définition s'il en a une.
+ */
+export type GlossaryEntry = { name: string; icon: IconKey; color?: ColorKey; definition?: string }
 
 /**
  * Dictionnaire de la story : acteurs et objets de travail, triés par nom, sans doublon
  * (même nom et même icône, à la casse près : un élément copié plusieurs fois).
  */
-export function storyGlossary(nodes: DiagramNode[]) {
+export function storyGlossary(nodes: DiagramNode[], definitions?: Definitions) {
   const glossary = { actors: [] as GlossaryEntry[], workObjects: [] as GlossaryEntry[] }
   const seen = new Set<string>()
   for (const element of nodes.filter(isElement)) {
@@ -99,6 +103,8 @@ export function storyGlossary(nodes: DiagramNode[]) {
     seen.add(key)
     const entry: GlossaryEntry = { name, icon: element.data.icon }
     if (element.data.color) entry.color = element.data.color
+    const definition = definitionOf(definitions, name)
+    if (definition) entry.definition = definition
     glossary[element.data.kind === 'actor' ? 'actors' : 'workObjects'].push(entry)
   }
   const byName = (a: GlossaryEntry, b: GlossaryEntry) =>
@@ -112,13 +118,18 @@ export type StoryTextInput = {
   title: string
   characteristics?: Characteristics
   steps: StoryStep[]
+  /** Dictionnaire : seules les entrées définies figurent dans le texte. */
+  glossary?: { actors: GlossaryEntry[]; workObjects: GlossaryEntry[] }
 }
 
 /**
  * Le texte complet : titre, caractéristiques, début, étapes numérotées, fin.
  * `markdown` : titre en `#` et libellés en gras ; sinon du texte brut, à coller n'importe où.
  */
-export function storyText({ title, characteristics, steps }: StoryTextInput, markdown: boolean) {
+export function storyText(
+  { title, characteristics, steps, glossary }: StoryTextInput,
+  markdown: boolean,
+) {
   const t = i18n.t
   const strong = (text: string) => (markdown ? `**${text}**` : text)
   const label = (key: 'start' | 'end' | 'granularity' | 'time' | 'purity') =>
@@ -141,5 +152,16 @@ export function storyText({ title, characteristics, steps }: StoryTextInput, mar
     blocks.push(steps.map(({ step, sentences }) => `${step}. ${sentences.join(' ')}`).join('\n'))
   }
   if (end) blocks.push(`${label('end')}${end}`)
+  const defined = [...(glossary?.actors ?? []), ...(glossary?.workObjects ?? [])].filter(
+    (entry) => entry.definition,
+  )
+  if (defined.length) {
+    const lines = defined.map(
+      ({ name, definition }) =>
+        `${markdown ? '- ' : ''}${t('imageExport.captionLabel', { label: strong(name) })}${definition}`,
+    )
+    const heading = markdown ? `## ${t('storyText.glossary')}\n` : t('storyText.glossary')
+    blocks.push([heading, ...lines].join('\n'))
+  }
   return `${blocks.join('\n\n')}\n`
 }
