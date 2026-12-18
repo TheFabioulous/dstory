@@ -325,7 +325,7 @@ export const en: Translation = {
       '{{count}} activities skipped (not between an actor and an object, or missing element).',
     skippedConnections_one: '1 link skipped (only annotation links are imported).',
     skippedConnections_other: '{{count}} links skipped (only annotation links are imported).',
-    uncoloredLinks: 'Annotation colors not imported.',
+    uncoloredLinks: 'Link colors not imported (links follow their annotation).',
     invalidElements_one: '1 unreadable element skipped.',
     invalidElements_other: '{{count}} unreadable elements skipped.',
   },

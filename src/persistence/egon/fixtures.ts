@@ -120,6 +120,7 @@ export const egonStory = {
         type: 'domainStory:connection',
         source: 'shape_note',
         target: 'shape_crayon',
+        pickedColor: '#e92323ff',
         waypoints: [],
       },
       {

@@ -83,8 +83,8 @@ type DiagramState = {
   setElementIcon: (id: string, icon: IconKey) => void
   setIconSet: (iconSet: IconSet) => void
   /**
-   * Couleur des éléments, cadres et activités parmi `ids` (`null` : couleur par défaut), en une
-   * seule étape annulable. Les annotations n'ont pas de couleur.
+   * Couleur des éléments, cadres, annotations et activités parmi `ids` (`null` : couleur par
+   * défaut), en une seule étape annulable.
    */
   setNodeColor: (ids: string[], color: ColorKey | null) => void
   connect: (sourceId: string, targetId: string) => string | null
@@ -297,7 +297,7 @@ export const useDiagramStore = create<DiagramState>()((set, get) => {
         nodes: nodes.map((node) => {
           if (node.id !== id) return node
           return isAnnotation(node)
-            ? { ...node, data: { text: value } }
+            ? { ...node, data: { ...node.data, text: value } }
             : ({ ...node, data: { ...node.data, label: value } } as DiagramNode)
         }),
       })
@@ -330,7 +330,7 @@ export const useDiagramStore = create<DiagramState>()((set, get) => {
           .filter(
             (node) =>
               wanted.has(node.id) &&
-              (isElement(node) || isGroup(node)) &&
+              (isElement(node) || isGroup(node) || isAnnotation(node)) &&
               (node.data.color ?? null) !== color,
           )
           .map((node) => node.id),
@@ -346,7 +346,11 @@ export const useDiagramStore = create<DiagramState>()((set, get) => {
       if (nodeTargets.size === 0 && edgeTargets.size === 0) return
       commit({
         nodes: nodes.map((node) => {
-          if (!nodeTargets.has(node.id) || !(isElement(node) || isGroup(node))) return node
+          if (
+            !nodeTargets.has(node.id) ||
+            !(isElement(node) || isGroup(node) || isAnnotation(node))
+          )
+            return node
           const { color: _previous, ...data } = node.data
           return { ...node, data: color ? { ...data, color } : data } as DiagramNode
         }),

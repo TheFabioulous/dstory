@@ -22,7 +22,7 @@ import {
   type Delta,
 } from '../model/geometry'
 import type { ColorKey } from '../model/colors'
-import { isActivity, isElement, isGroup } from '../model/types'
+import { isActivity, isAnnotation, isElement, isGroup } from '../model/types'
 import { useDiagramStore } from '../store/diagramStore'
 import { ColorButton } from './ColorButton'
 
@@ -114,14 +114,12 @@ export function SelectionToolbar() {
   const selected = useDiagramStore(
     useShallow((state) => state.nodes.filter((node) => node.selected).map((node) => node.id)),
   )
-  // Éléments, cadres et activités sélectionnés (les annotations n'ont pas de couleur), « id:couleur ».
+  // Éléments, cadres, annotations et activités sélectionnés, « id:couleur ».
   const colorable = useDiagramStore(
     useShallow((state) => [
       ...state.nodes
-        .filter((node) => node.selected && (isElement(node) || isGroup(node)))
-        .map(
-          (node) => `${node.id}:${((isElement(node) || isGroup(node)) && node.data.color) || ''}`,
-        ),
+        .filter((node) => node.selected && (isElement(node) || isGroup(node) || isAnnotation(node)))
+        .map((node) => `${node.id}:${('color' in node.data && node.data.color) || ''}`),
       ...state.edges
         .filter((edge) => edge.selected && isActivity(edge))
         .map((edge) => `${edge.id}:${(isActivity(edge) && edge.data?.color) || ''}`),

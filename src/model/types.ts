@@ -16,7 +16,7 @@ export type ElementData = {
 }
 
 export type GroupData = { label: string; color?: ColorKey }
-export type AnnotationData = { text: string }
+export type AnnotationData = { text: string; color?: ColorKey }
 
 /** Acteur ou work object. */
 export type DiagramElement = Node<ElementData, 'element'>

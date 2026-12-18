@@ -266,12 +266,16 @@ export function egonToDocument(raw: unknown, fileName: string, now = new Date())
     })
   const annotations = objects
     .filter((object) => object.type === 'domainStory:textAnnotation')
-    .map((object) => ({
-      id: object.id,
-      text: object.text ?? object.name ?? '',
-      x: object.x ?? 0,
-      y: object.y ?? 0,
-    }))
+    .map((object) => {
+      const color = nearestColor(object.pickedColor)
+      return {
+        id: object.id,
+        text: object.text ?? object.name ?? '',
+        x: object.x ?? 0,
+        y: object.y ?? 0,
+        ...(color ? { color } : {}),
+      }
+    })
   const annotationIds = new Set(annotations.map((annotation) => annotation.id))
   const groupIds = new Set(groups.map((group) => group.id))
 
@@ -327,14 +331,10 @@ export function egonToDocument(raw: unknown, fileName: string, now = new Date())
     warnings.push(i18n.t('egon.skippedConnections', { count: skippedConnections }))
   }
 
-  // Acteurs, objets, groupes et activités ont une couleur dans DStory ; pas les annotations.
+  // Les liaisons d'annotation prennent la couleur de leur annotation : la leur est perdue.
   const uncolored = objects.filter(
     (object) =>
-      !object.type.startsWith(ACTOR) &&
-      !object.type.startsWith(WORK_OBJECT) &&
-      object.type !== 'domainStory:group' &&
-      object.type !== 'domainStory:activity' &&
-      nearestColor(object.pickedColor) !== null,
+      object.type === 'domainStory:connection' && nearestColor(object.pickedColor) !== null,
   )
   if (uncolored.length) {
     warnings.push(i18n.t('egon.uncoloredLinks'))

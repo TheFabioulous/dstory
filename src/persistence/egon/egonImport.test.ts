@@ -58,7 +58,9 @@ describe('import egon', () => {
         color: 'blue',
       },
     ])
-    expect(document.annotations).toEqual([{ id: 'shape_note', text: 'À valider', x: 600, y: 300 }])
+    expect(document.annotations).toEqual([
+      { id: 'shape_note', text: 'À valider', x: 600, y: 300, color: 'amber' },
+    ])
   })
 
   it('conserve les numéros et numérote les activités d’acteur sans numéro', () => {
@@ -90,7 +92,7 @@ describe('import egon', () => {
       '1 activité ignorée (pas entre un acteur et un objet, ou élément manquant).',
     )
     expect(repairs).toContain('1 liaison ignorée (seules les liaisons d’annotation sont reprises).')
-    expect(repairs).toContain('Couleurs des annotations non reprises.')
+    expect(repairs).toContain('Couleurs des liaisons non reprises (elles suivent leur annotation).')
   })
 
   it('reprend les couleurs des éléments et des groupes (couleur de palette la plus proche)', () => {

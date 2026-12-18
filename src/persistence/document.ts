@@ -80,6 +80,7 @@ const annotationSchema = z.object({
   /** Coin haut-gauche. */
   x: z.number(),
   y: z.number(),
+  color: z.enum(COLOR_KEYS).optional(),
 })
 
 const associationSchema = z.object({
@@ -264,7 +265,7 @@ function fromDocumentNodes(
     ...doc.groups.map((g) => createGroupNode(g.id, g, g.label, g.color)),
     ...doc.actors.map(toNode('actor')),
     ...doc.workObjects.map(toNode('workObject')),
-    ...doc.annotations.map((a) => createAnnotationNode(a.id, { x: a.x, y: a.y }, a.text)),
+    ...doc.annotations.map((a) => createAnnotationNode(a.id, { x: a.x, y: a.y }, a.text, a.color)),
   ]
 }
 
@@ -302,6 +303,7 @@ export function toDocument(
       text: node.data.text,
       x: node.position.x,
       y: node.position.y,
+      ...(node.data.color ? { color: node.data.color } : {}),
     })),
     associations: edges
       .filter(isAssociation)

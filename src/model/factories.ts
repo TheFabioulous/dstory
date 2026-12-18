@@ -50,12 +50,13 @@ export const createAnnotationNode = (
   id: string,
   position: XYPosition,
   text: string,
+  color?: ColorKey,
 ): DiagramAnnotation => ({
   id,
   type: 'annotation',
   position,
   origin: [0, 0],
-  data: { text },
+  data: color ? { text, color } : { text },
 })
 
 export const createActivityEdge = (
