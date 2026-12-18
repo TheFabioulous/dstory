@@ -2,11 +2,15 @@ import i18n from '../i18n'
 import { factorValues, type Characteristics } from './characteristics'
 import type { ColorKey } from './colors'
 import { definitionOf, type Definitions } from './definitions'
+import { groupMembers } from './geometry'
 import { iconLabel, type IconKey } from './icons'
 import { replaySteps } from './replay'
 import {
   isActivity,
+  isAnnotation,
+  isAssociation,
   isElement,
+  isGroup,
   type DiagramActivity,
   type DiagramEdge,
   type DiagramElement,
@@ -114,12 +118,68 @@ export function storyGlossary(nodes: DiagramNode[], definitions?: Definitions) {
   return glossary
 }
 
+/** Groupe (cadre) et les noms de ce qu'il contient : acteurs, objets, sous-groupes. */
+export type StoryGroup = { name: string; members: string[] }
+
+/** Nom affiché d'un nœud : acteur / objet (cf. nameOf), groupe, sinon `undefined`. */
+function nodeName(node: DiagramNode | undefined) {
+  if (isElement(node)) return nameOf(node)
+  if (isGroup(node)) return node.data.label.trim() || i18n.t('defaults.group')
+  return undefined
+}
+
+const byLocale = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base' })
+
+/** Les groupes de la story, triés par nom, avec leurs membres (triés aussi, sans doublon). */
+export function storyGroups(nodes: DiagramNode[]): StoryGroup[] {
+  const byId = new Map(nodes.map((node) => [node.id, node]))
+  return nodes
+    .filter(isGroup)
+    .map((group) => ({
+      name: nodeName(group)!,
+      members: [
+        ...new Set(
+          [...groupMembers(group, nodes)]
+            .map((id) => nodeName(byId.get(id)))
+            .filter((name): name is string => !!name),
+        ),
+      ].sort(byLocale),
+    }))
+    .sort((a, b) => byLocale(a.name, b.name))
+}
+
+/** Annotation, avec les noms de ce qu'elle commente (vide : note libre). */
+export type StoryNote = { about: string[]; text: string }
+
+/** Les annotations, dans leur ordre de création ; texte sur une ligne. */
+export function storyNotes(nodes: DiagramNode[], edges: DiagramEdge[]): StoryNote[] {
+  const byId = new Map(nodes.map((node) => [node.id, node]))
+  const links = edges.filter(isAssociation)
+  return nodes.filter(isAnnotation).flatMap((note) => {
+    const text = note.data.text
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .join(' ')
+    if (!text) return []
+    const about = links
+      .filter((link) => link.source === note.id || link.target === note.id)
+      .map((link) => nodeName(byId.get(link.source === note.id ? link.target : link.source)))
+      .filter((name): name is string => !!name)
+    return [{ about: [...new Set(about)], text }]
+  })
+}
+
 export type StoryTextInput = {
   title: string
   characteristics?: Characteristics
   steps: StoryStep[]
   /** Dictionnaire : seules les entrées définies figurent dans le texte. */
   glossary?: { actors: GlossaryEntry[]; workObjects: GlossaryEntry[] }
+  groups?: StoryGroup[]
+  notes?: StoryNote[]
+  /** Image du schéma (URL `data:`), insérée dans le Markdown seulement. */
+  diagram?: string
 }
 
 /**
@@ -127,13 +187,21 @@ export type StoryTextInput = {
  * `markdown` : titre en `#` et libellés en gras ; sinon du texte brut, à coller n'importe où.
  */
 export function storyText(
-  { title, characteristics, steps, glossary }: StoryTextInput,
+  { title, characteristics, steps, glossary, groups = [], notes = [], diagram }: StoryTextInput,
   markdown: boolean,
 ) {
   const t = i18n.t
   const strong = (text: string) => (markdown ? `**${text}**` : text)
-  const label = (key: 'start' | 'end' | 'granularity' | 'time' | 'purity') =>
-    t('imageExport.captionLabel', { label: strong(t(`characteristics.${key}`)) })
+  /** « Libellé : » (« Label: » en anglais), en gras dans le Markdown. */
+  const labelled = (label: string, text: string) =>
+    `${t('imageExport.captionLabel', { label: strong(label) })}${text}`
+  const label = (key: 'start' | 'end' | 'granularity' | 'time' | 'purity', text: string) =>
+    labelled(t(`characteristics.${key}`), text)
+  /** Section titrée : liste à puces en Markdown, une ligne par entrée en texte brut. */
+  const section = (heading: string, lines: string[]) =>
+    markdown
+      ? `## ${heading}\n\n${lines.map((line) => `- ${line}`).join('\n')}`
+      : [heading, ...lines].join('\n')
   const name = title.trim() || t('defaults.untitled')
   const blocks: string[] = [markdown ? `# ${name}` : name]
 
@@ -141,27 +209,46 @@ export function storyText(
   if (factors.length) {
     blocks.push(
       factors
-        .map(([factor, value]) => `${label(factor)}${t(`characteristics.${value}`)}`)
+        .map(([factor, value]) => label(factor, t(`characteristics.${value}`)))
         .join(markdown ? ' · ' : '\n'),
     )
   }
+  if (markdown && diagram) blocks.push(`![${t('storyText.diagram')}](${diagram})`)
   const start = characteristics?.start?.trim()
   const end = characteristics?.end?.trim()
-  if (start) blocks.push(`${label('start')}${start}`)
+  if (start) blocks.push(label('start', start))
   if (steps.length) {
     blocks.push(steps.map(({ step, sentences }) => `${step}. ${sentences.join(' ')}`).join('\n'))
   }
-  if (end) blocks.push(`${label('end')}${end}`)
+  if (end) blocks.push(label('end', end))
+  if (groups.length) {
+    blocks.push(
+      section(
+        t('storyText.groups'),
+        groups.map(({ name, members }) =>
+          members.length ? labelled(name, members.join(', ')) : strong(name),
+        ),
+      ),
+    )
+  }
+  if (notes.length) {
+    blocks.push(
+      section(
+        t('storyText.notes'),
+        notes.map(({ about, text }) => (about.length ? labelled(about.join(', '), text) : text)),
+      ),
+    )
+  }
   const defined = [...(glossary?.actors ?? []), ...(glossary?.workObjects ?? [])].filter(
     (entry) => entry.definition,
   )
   if (defined.length) {
-    const lines = defined.map(
-      ({ name, definition }) =>
-        `${markdown ? '- ' : ''}${t('imageExport.captionLabel', { label: strong(name) })}${definition}`,
+    blocks.push(
+      section(
+        t('storyText.glossary'),
+        defined.map(({ name, definition }) => labelled(name, definition!)),
+      ),
     )
-    const heading = markdown ? `## ${t('storyText.glossary')}\n` : t('storyText.glossary')
-    blocks.push([heading, ...lines].join('\n'))
   }
   return `${blocks.join('\n\n')}\n`
 }

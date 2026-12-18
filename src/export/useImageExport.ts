@@ -46,9 +46,12 @@ export function useImageExport() {
   const { screenToFlowPosition } = useReactFlow()
   const [busy, setBusy] = useState(false)
 
-  const exportImage = async (options: ImageOptions): Promise<string | null> => {
+  /** Image de toute la story (URL `data:`), sinon un message d'erreur. */
+  const renderImage = async (
+    options: ImageOptions,
+  ): Promise<{ ok: true; dataUrl: string; title: string } | { ok: false; error: string }> => {
     const viewport = document.querySelector<HTMLElement>('.react-flow__viewport')
-    if (!viewport) return i18n.t('imageExport.noDiagram')
+    if (!viewport) return { ok: false, error: i18n.t('imageExport.noDiagram') }
     setBusy(true)
     try {
       // Pas d'anneau de sélection dans l'image.
@@ -65,16 +68,27 @@ export function useImageExport() {
           ? imageCaption(title, characteristics!)
           : null
       const dataUrl = await exportVector(viewport, bounds, options, caption)
-      downloadDataUrl(dataUrl, imageFileName(title, options.format))
-      return null
+      return { ok: true, dataUrl, title }
     } catch (error) {
-      return error instanceof Error
-        ? i18n.t('imageExport.renderFailedWith', { message: error.message })
-        : i18n.t('imageExport.renderFailed')
+      return {
+        ok: false,
+        error:
+          error instanceof Error
+            ? i18n.t('imageExport.renderFailedWith', { message: error.message })
+            : i18n.t('imageExport.renderFailed'),
+      }
     } finally {
       setBusy(false)
     }
   }
 
-  return { exportImage, busy }
+  /** Télécharge l'image ; renvoie un message d'erreur, ou `null` si tout s'est bien passé. */
+  const exportImage = async (options: ImageOptions): Promise<string | null> => {
+    const result = await renderImage(options)
+    if (!result.ok) return result.error
+    downloadDataUrl(result.dataUrl, imageFileName(result.title, options.format))
+    return null
+  }
+
+  return { exportImage, renderImage, busy }
 }

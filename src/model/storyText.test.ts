@@ -1,6 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { createActivityEdge, createElementNode } from './factories'
-import { asSentence, storyGlossary, storySteps, storyText } from './storyText'
+import {
+  createActivityEdge,
+  createAnnotationNode,
+  createAssociationEdge,
+  createElementNode,
+  createGroupNode,
+} from './factories'
+import {
+  asSentence,
+  storyGlossary,
+  storyGroups,
+  storyNotes,
+  storySteps,
+  storyText,
+} from './storyText'
 import type { IconKey } from './types'
 
 const actor = (id: string, label = id, icon: IconKey = 'person') =>
@@ -163,5 +176,74 @@ describe('storyGlossary', () => {
         { name: 'Facture', icon: 'document' },
       ],
     })
+  })
+})
+
+describe('groupes et notes', () => {
+  // Éléments en (0, 0) : dans le cadre « Boutique », pas dans le cadre vide.
+  const boutique = createGroupNode('g1', { x: -50, y: -50, width: 100, height: 100 }, 'Boutique')
+  const vide = createGroupNode('g2', { x: 500, y: 500, width: 100, height: 100 }, ' ')
+  const libre = createAnnotationNode('n1', { x: 0, y: 0 }, 'À revoir\n  avec le métier')
+  const reliee = createAnnotationNode('n2', { x: 0, y: 0 }, 'Sous 48 h')
+  const all = [...nodes, boutique, vide, libre, reliee]
+  const links = [
+    createAssociationEdge('as1', 'n2', 'facture'),
+    createAssociationEdge('as2', 'g1', 'n2'),
+  ]
+
+  it('liste les groupes et leurs membres, triés', () => {
+    expect(storyGroups(all)).toEqual([
+      { name: 'Boutique', members: ['client', 'Commande', 'Document', 'Facture', 'Vendeur'] },
+      { name: 'Groupe', members: [] },
+    ])
+  })
+
+  it('liste les annotations, avec ce qu’elles commentent', () => {
+    expect(storyNotes(all, links)).toEqual([
+      { about: [], text: 'À revoir avec le métier' },
+      { about: ['Facture', 'Boutique'], text: 'Sous 48 h' },
+    ])
+  })
+
+  it('les ajoute au texte, avec le schéma en Markdown seulement', () => {
+    const input = {
+      title: 'T',
+      steps: [],
+      groups: storyGroups(all),
+      notes: storyNotes(all, links),
+      diagram: 'data:image/png;base64,AAAA',
+    }
+    expect(storyText(input, true)).toBe(
+      [
+        '# T',
+        '',
+        '![Schéma](data:image/png;base64,AAAA)',
+        '',
+        '## Groupes',
+        '',
+        '- **Boutique** : client, Commande, Document, Facture, Vendeur',
+        '- **Groupe**',
+        '',
+        '## Notes',
+        '',
+        '- À revoir avec le métier',
+        '- **Facture, Boutique** : Sous 48 h',
+        '',
+      ].join('\n'),
+    )
+    expect(storyText(input, false)).toBe(
+      [
+        'T',
+        '',
+        'Groupes',
+        'Boutique : client, Commande, Document, Facture, Vendeur',
+        'Groupe',
+        '',
+        'Notes',
+        'À revoir avec le métier',
+        'Facture, Boutique : Sous 48 h',
+        '',
+      ].join('\n'),
+    )
   })
 })

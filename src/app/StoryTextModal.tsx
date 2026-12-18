@@ -1,10 +1,19 @@
-import { Button, CopyButton, List, Modal, Stack, Text, Title } from '@mantine/core'
+import { Alert, Button, CopyButton, List, Modal, Stack, Switch, Text, Title } from '@mantine/core'
+import { useLocalStorage } from '@mantine/hooks'
 import { Check, Copy, Download } from 'lucide-react'
-import { useMemo } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { COLORS } from '../model/colors'
 import { ICONS } from '../model/icons'
-import { storyGlossary, storySteps, storyText, type GlossaryEntry } from '../model/storyText'
+import {
+  storyGlossary,
+  storyGroups,
+  storyNotes,
+  storySteps,
+  storyText,
+  type GlossaryEntry,
+} from '../model/storyText'
+import { useImageExport } from '../export/useImageExport'
 import { downloadText, slugify } from '../persistence/storyFile'
 import { useDiagramStore } from '../store/diagramStore'
 import { useStoryStore } from '../store/storyStore'
@@ -40,7 +49,34 @@ function StoryTextContent() {
   const steps = useMemo(() => storySteps(nodes, edges), [nodes, edges])
   const definitions = useDefinitions()
   const glossary = useMemo(() => storyGlossary(nodes, definitions), [nodes, definitions])
-  const input = { title, characteristics, steps, glossary }
+  const groups = useMemo(() => storyGroups(nodes), [nodes])
+  const notes = useMemo(() => storyNotes(nodes, edges), [nodes, edges])
+  const input = { title, characteristics, steps, glossary, groups, notes }
+  // Schéma dans le Markdown : choix retenu pour la prochaine fois.
+  const [includeDiagram, setIncludeDiagram] = useLocalStorage({
+    key: 'dstory:story-text-diagram',
+    defaultValue: true,
+    getInitialValueInEffect: false,
+  })
+  const { renderImage, busy } = useImageExport()
+  const [diagramError, setDiagramError] = useState(false)
+
+  /** Markdown téléchargé, avec le schéma en PNG (thème clair) si demandé. */
+  const downloadMarkdown = async () => {
+    setDiagramError(false)
+    let diagram: string | undefined
+    if (includeDiagram && nodes.length) {
+      const image = await renderImage({
+        format: 'png',
+        theme: 'light',
+        transparent: false,
+        caption: false,
+      })
+      if (image.ok) diagram = image.dataUrl
+      else setDiagramError(true)
+    }
+    downloadText(storyText({ ...input, diagram }, true), `${slugify(title)}.md`, 'text/markdown')
+  }
   const start = characteristics?.start?.trim()
   const end = characteristics?.end?.trim()
 
@@ -86,29 +122,68 @@ function StoryTextContent() {
             </Text>
           )}
           {end && <Line label={t('characteristics.end')} text={end} />}
+          {groups.length > 0 && (
+            <Section label={t('storyText.groups')}>
+              {groups.map(({ name, members }) => (
+                <List.Item key={name}>
+                  {members.length ? <Line label={name} text={members.join(', ')} /> : name}
+                </List.Item>
+              ))}
+            </Section>
+          )}
+          {notes.length > 0 && (
+            <Section label={t('storyText.notes')}>
+              {notes.map(({ about, text }, index) => (
+                <List.Item key={index}>
+                  {about.length ? <Line label={about.join(', ')} text={text} /> : text}
+                </List.Item>
+              ))}
+            </Section>
+          )}
         </Stack>
       </div>
-      <div className="flex justify-end gap-2">
-        <Button
-          variant="default"
-          leftSection={<Download size={16} />}
-          onClick={() =>
-            downloadText(storyText(input, true), `${slugify(title)}.md`, 'text/markdown')
-          }
+      {diagramError && (
+        <Alert
+          color="yellow"
+          variant="light"
+          withCloseButton
+          onClose={() => setDiagramError(false)}
         >
-          {t('storyText.download')}
-        </Button>
-        <CopyButton value={storyText(input, false)}>
-          {({ copied, copy }) => (
-            <Button
-              onClick={copy}
-              color={copied ? 'teal' : undefined}
-              leftSection={copied ? <Check size={16} /> : <Copy size={16} />}
-            >
-              {copied ? t('storyText.copied') : t('storyText.copy')}
-            </Button>
-          )}
-        </CopyButton>
+          {t('storyText.diagramFailed')}
+        </Alert>
+      )}
+      <div className="flex items-center justify-end gap-4">
+        {nodes.length > 0 && (
+          <Switch
+            label={t('storyText.includeDiagram')}
+            description={t('storyText.includeDiagramHint')}
+            checked={includeDiagram}
+            onChange={(event) => setIncludeDiagram(event.currentTarget.checked)}
+            className="me-auto min-w-0 flex-1"
+          />
+        )}
+        {/* Les boutons gardent leur largeur ; la description de l'interrupteur passe à la ligne. */}
+        <div className="flex shrink-0 gap-2">
+          <Button
+            variant="default"
+            leftSection={<Download size={16} />}
+            loading={busy}
+            onClick={() => void downloadMarkdown()}
+          >
+            {t('storyText.download')}
+          </Button>
+          <CopyButton value={storyText(input, false)}>
+            {({ copied, copy }) => (
+              <Button
+                onClick={copy}
+                color={copied ? 'teal' : undefined}
+                leftSection={copied ? <Check size={16} /> : <Copy size={16} />}
+              >
+                {copied ? t('storyText.copied') : t('storyText.copy')}
+              </Button>
+            )}
+          </CopyButton>
+        </div>
       </div>
     </Stack>
   )
@@ -149,6 +224,26 @@ function GlossaryItem({ entry: { name, icon, color, definition } }: { entry: Glo
         <DefinitionField name={name} definition={definition} editable={!readOnly} pencil />
       </div>
     </li>
+  )
+}
+
+/** Liste titrée sous le récit (groupes, notes). */
+function Section({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="mt-2 flex flex-col gap-1">
+      <Text size="xs" c="dimmed" className="font-semibold uppercase">
+        {label}
+      </Text>
+      <List
+        spacing={2}
+        size="sm"
+        aria-label={label}
+        // Puces (le reset de Tailwind retire les marqueurs de liste).
+        className="list-disc ps-5 marker:text-gray-500"
+      >
+        {children}
+      </List>
+    </div>
   )
 }
 

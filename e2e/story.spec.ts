@@ -161,6 +161,22 @@ test.describe('texte de la story', () => {
     expect(markdown).toContain('**Granularité** : Grossière')
     expect(markdown).toContain('3. Vendeur envoie Facture.')
     expect(markdown).toContain('**Fin** : La facture est envoyée.')
+    // Groupes, notes et schéma (PNG intégré, activé par défaut).
+    expect(markdown).toContain('## Groupes\n\n- **Boutique** : Vendeur')
+    expect(markdown).toContain('## Notes\n\n- **Facture** : Sous 48 h')
+    expect(markdown).toMatch(/\n!\[Schéma\]\(data:image\/png;base64,[A-Za-z0-9+/=]{1000,}\)\n/)
+    await expect(modal.getByRole('list', { name: 'Groupes' })).toHaveText('Boutique : Vendeur')
+    await expect(modal.getByRole('list', { name: 'Notes' })).toHaveText('Facture : Sous 48 h')
+
+    // Sans le schéma.
+    await modal
+      .getByRole('switch', { name: /Inclure le schéma/ })
+      .setChecked(false, { force: true })
+    const withoutDiagram = page.waitForEvent('download')
+    await modal.getByRole('button', { name: 'Télécharger en Markdown' }).click()
+    const plain = await readFile((await (await withoutDiagram).path())!, 'utf8')
+    expect(plain).not.toContain('![Schéma]')
+    expect(plain).toContain('## Notes')
   })
 
   test('suit les modifications du diagramme', async ({ page }) => {

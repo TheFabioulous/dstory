@@ -250,6 +250,13 @@ export const fr = {
     title: 'Texte de la story',
     steps: 'Étapes',
     glossary: 'Dictionnaire',
+    groups: 'Groupes',
+    notes: 'Notes',
+    diagram: 'Schéma',
+    includeDiagram: 'Inclure le schéma',
+    includeDiagramHint:
+      'Image intégrée au fichier Markdown (affichée par VS Code, Obsidian, Notion… mais pas par GitHub).',
+    diagramFailed: 'Le schéma n’a pas pu être ajouté au Markdown.',
     glossaryEmpty: 'Aucun acteur ni objet de travail.',
     addDefinitionHint: 'Ajouter une définition',
     addDefinition: 'Ajouter une définition à {{name}}',

@@ -251,6 +251,13 @@ export const en: Translation = {
     title: 'Story text',
     steps: 'Steps',
     glossary: 'Dictionary',
+    groups: 'Groups',
+    notes: 'Notes',
+    diagram: 'Diagram',
+    includeDiagram: 'Include the diagram',
+    includeDiagramHint:
+      'Image embedded in the Markdown file (shown by VS Code, Obsidian, Notion… but not by GitHub).',
+    diagramFailed: 'The diagram could not be added to the Markdown.',
     glossaryEmpty: 'No actor or work object.',
     addDefinitionHint: 'Add a definition',
     addDefinition: 'Add a definition to {{name}}',
