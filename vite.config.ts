@@ -9,5 +9,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     css: false,
+    // Les tests Playwright (e2e/) ne passent pas par Vitest.
+    exclude: ['**/node_modules/**', 'e2e/**'],
   },
 })

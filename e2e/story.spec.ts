@@ -1,0 +1,213 @@
+import { readFile } from 'node:fs/promises'
+import { expect, test, type Page } from '@playwright/test'
+import { commandeStory } from './fixtures'
+import {
+  activityLabels,
+  dropFromPalette,
+  element,
+  elements,
+  importFile,
+  openApp,
+  openStories,
+  storyTitle,
+  waitSaved,
+} from './helpers'
+
+test.beforeEach(async ({ page }) => openApp(page))
+
+async function loadCommande(page: Page) {
+  await importFile(page, 'commande.dstory.json', commandeStory())
+  await expect(storyTitle(page)).toHaveText('Commande de matériel')
+}
+
+/** Encart du replay : phrase de début ou de fin. */
+const replayCard = (page: Page) => page.getByRole('status').filter({ hasText: /^(Début|Fin)/ })
+
+const characteristicsCard = (page: Page) =>
+  page.getByRole('region', { name: 'Caractéristiques de la story' })
+
+test.describe('caractéristiques', () => {
+  test('les saisit, les affiche sur le canvas et les conserve', async ({ page }) => {
+    await expect(characteristicsCard(page)).toContainText('Aucune caractéristique')
+    await page.getByRole('button', { name: 'Modifier les caractéristiques' }).click()
+    const modal = page.getByRole('dialog', { name: 'Caractéristiques de la story' })
+    await modal.getByText('Fine', { exact: true }).click()
+    await expect(modal.getByText('Un zoom sur une étape précise.')).toBeVisible()
+    await modal.getByText('To-be', { exact: true }).click()
+    await modal.getByText('Digitalisée', { exact: true }).click()
+    await modal.getByRole('textbox', { name: 'Début' }).fill('Un colis arrive.')
+    await modal.getByRole('textbox', { name: 'Fin' }).fill('Le colis est rangé.')
+    await modal.getByRole('button', { name: 'Appliquer' }).click()
+
+    const card = characteristicsCard(page)
+    for (const text of [
+      'Fine',
+      'To-be',
+      'Digitalisée',
+      'Un colis arrive.',
+      'Le colis est rangé.',
+    ]) {
+      await expect(card).toContainText(text)
+    }
+    await waitSaved(page)
+    await page.reload()
+    await expect(characteristicsCard(page)).toContainText('Digitalisée')
+
+    // Visibles aussi dans la liste des stories.
+    const drawer = await openStories(page)
+    await expect(drawer.getByText('To-be')).toBeVisible()
+  })
+
+  test('Annuler ne change rien', async ({ page }) => {
+    await page.getByRole('button', { name: 'Modifier les caractéristiques' }).click()
+    const modal = page.getByRole('dialog', { name: 'Caractéristiques de la story' })
+    await modal.getByText('Grossière', { exact: true }).click()
+    await modal.getByRole('button', { name: 'Annuler' }).click()
+    await expect(characteristicsCard(page)).toContainText('Aucune caractéristique')
+  })
+})
+
+test.describe('replay', () => {
+  test('raconte la story du début à la fin, en lecture seule', async ({ page }) => {
+    await loadCommande(page)
+    await page.getByRole('button', { name: 'Replay de la story' }).click()
+
+    // Début : la phrase de départ, aucun élément encore.
+    await expect(replayCard(page)).toHaveText('DébutLe client a besoin de matériel.')
+    await expect(elements(page)).toHaveCount(0)
+
+    await page.keyboard.press('ArrowRight')
+    await expect(page.getByText('Étape 1 / 3')).toBeVisible()
+    await expect(elements(page)).toHaveCount(2)
+    await expect(activityLabels(page)).toHaveText(['passe'])
+
+    await page.getByRole('button', { name: 'Étape suivante' }).click()
+    await expect(page.getByText('Étape 2 / 3')).toBeVisible()
+    await expect(elements(page)).toHaveCount(3)
+
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowRight')
+    await expect(replayCard(page)).toHaveText('FinLa facture est envoyée.')
+    await expect(elements(page)).toHaveCount(4)
+
+    await page.keyboard.press('ArrowLeft')
+    await expect(page.getByText('Étape 3 / 3')).toBeVisible()
+
+    // Lecture seule : pas de barre d'édition, pas de modification.
+    await element(page, 'Client').click()
+    await expect(page.getByRole('button', { name: 'Connecter' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Modifier les caractéristiques' })).toHaveCount(0)
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect(elements(page)).toHaveCount(4)
+
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('button', { name: 'Replay de la story' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Modifier les caractéristiques' })).toBeVisible()
+  })
+
+  test('indisponible sans activité numérotée', async ({ page }) => {
+    await dropFromPalette(page, 'Personne', 300, 250)
+    await expect(
+      page.getByRole('button', { name: 'Replay : aucune activité numérotée' }),
+    ).toBeDisabled()
+  })
+})
+
+test.describe('partage par lien', () => {
+  test('ouvre le lien en lecture seule, puis l’enregistre dans la bibliothèque', async ({
+    page,
+    browser,
+  }) => {
+    await loadCommande(page)
+    await page.getByRole('banner').getByRole('button', { name: 'Partager' }).click()
+    const link = await page.getByRole('textbox', { name: 'Lien de partage' }).inputValue()
+    expect(link).toMatch(/#/)
+
+    // Le destinataire n'a rien dans sa bibliothèque.
+    const other = await browser.newPage({ locale: 'fr-FR' })
+    await other.goto(link)
+    await expect(
+      other.getByText('Story partagée « Commande de matériel » — lecture seule'),
+    ).toBeVisible()
+    await expect(elements(other)).toHaveCount(4)
+    await element(other, 'Client').click()
+    await expect(other.getByRole('button', { name: 'Connecter' })).toHaveCount(0)
+
+    await other.getByRole('button', { name: 'Enregistrer dans ma bibliothèque' }).click()
+    await expect(other.getByText(/lecture seule/)).toHaveCount(0)
+    await expect(storyTitle(other)).toHaveText('Commande de matériel')
+    await element(other, 'Client').click()
+    await expect(other.getByRole('button', { name: 'Connecter' })).toBeVisible()
+    await other.close()
+  })
+
+  test('signale un lien abîmé', async ({ page }) => {
+    await page.goto('/#story=abime')
+    await expect(page.getByText('Lien de partage illisible')).toBeVisible()
+  })
+})
+
+test.describe('export en image', () => {
+  async function exportImage(page: Page, format: 'PNG' | 'SVG', caption = false) {
+    await page.getByRole('button', { name: 'Exporter en image' }).click()
+    const modal = page.getByRole('dialog', { name: 'Exporter en image' })
+    await modal.getByText(format, { exact: true }).click()
+    // L'interrupteur directement : cliquer son libellé fige la page sous Playwright (défilement
+    // automatique dans la fenêtre Mantine), alors qu'un vrai clic souris fonctionne.
+    await modal
+      .getByRole('switch', { name: /Inclure les caractéristiques/ })
+      .setChecked(caption, { force: true })
+    const download = page.waitForEvent('download')
+    await modal.getByRole('button', { name: 'Exporter', exact: true }).click()
+    const file = await download
+    await expect(modal).toBeHidden()
+    return { name: file.suggestedFilename(), data: await readFile((await file.path())!) }
+  }
+
+  test('exporte en SVG, avec les libellés et l’encart des caractéristiques', async ({ page }) => {
+    await loadCommande(page)
+    const { name, data } = await exportImage(page, 'SVG', true)
+    expect(name).toMatch(/\.svg$/)
+    const svg = data.toString('utf8')
+    expect(svg).toMatch(/^<svg|<\?xml/)
+    for (const text of ['Client', 'Commande', 'passe', 'Sous 48 h', 'Le client a besoin']) {
+      expect(svg).toContain(text)
+    }
+  })
+
+  test('exporte en PNG', async ({ page }) => {
+    await loadCommande(page)
+    const { name, data } = await exportImage(page, 'PNG')
+    expect(name).toMatch(/\.png$/)
+    expect(data.subarray(1, 4).toString('ascii')).toBe('PNG')
+    expect(data.length).toBeGreaterThan(5_000)
+  })
+})
+
+test.describe('préférences', () => {
+  test('bascule en thème sombre et s’en souvient', async ({ page }) => {
+    await page.getByRole('button', { name: 'Thème sombre' }).click()
+    await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark')
+    await page.reload()
+    await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark')
+    await page.getByRole('button', { name: 'Thème clair' }).click()
+    await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light')
+  })
+
+  test('passe l’interface en anglais', async ({ page }) => {
+    await page.getByRole('button', { name: 'Langue' }).click()
+    await page.getByRole('menuitem', { name: 'English' }).click()
+    await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible()
+    await expect(page.getByRole('navigation', { name: 'Palette' })).toContainText('Actors')
+    await page.reload()
+    await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible()
+  })
+
+  test('active la grille magnétique', async ({ page }) => {
+    const toggle = page.getByRole('button', { name: /^Grille magnétique/ })
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    await expect(toggle).toHaveAccessibleName('Grille magnétique : activée')
+  })
+})
