@@ -253,30 +253,66 @@ test.describe('export en image', () => {
   })
 })
 
-test.describe('préférences', () => {
-  test('bascule en thème sombre et s’en souvient', async ({ page }) => {
-    await page.getByRole('button', { name: 'Thème sombre' }).click()
-    await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark')
+test.describe('réglages', () => {
+  const settings = (page: Page) => page.getByRole('button', { name: 'Réglages' })
+  const html = (page: Page) => page.locator('html')
+
+  test('choisit le thème et s’en souvient', async ({ page }) => {
+    await settings(page).click()
+    await page.getByRole('menuitem', { name: 'Sombre' }).click()
+    await expect(html(page)).toHaveAttribute('data-mantine-color-scheme', 'dark')
     await page.reload()
-    await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark')
-    await page.getByRole('button', { name: 'Thème clair' }).click()
-    await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light')
+    await expect(html(page)).toHaveAttribute('data-mantine-color-scheme', 'dark')
+
+    await settings(page).click()
+    await expect(page.getByRole('menuitem', { name: 'Sombre' })).toHaveAttribute(
+      'aria-current',
+      'true',
+    )
+    await page.getByRole('menuitem', { name: 'Clair' }).click()
+    await expect(html(page)).toHaveAttribute('data-mantine-color-scheme', 'light')
+  })
+
+  test('suit le thème du système', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await settings(page).click()
+    await page.getByRole('menuitem', { name: 'Comme le système' }).click()
+    await expect(html(page)).toHaveAttribute('data-mantine-color-scheme', 'dark')
+    await page.emulateMedia({ colorScheme: 'light' })
+    await expect(html(page)).toHaveAttribute('data-mantine-color-scheme', 'light')
   })
 
   test('passe l’interface en anglais', async ({ page }) => {
-    await page.getByRole('button', { name: 'Langue' }).click()
+    await settings(page).click()
     await page.getByRole('menuitem', { name: 'English' }).click()
     await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible()
     await expect(page.getByRole('navigation', { name: 'Palette' })).toContainText('Actors')
     await page.reload()
-    await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Settings' })).toBeVisible()
   })
 
-  test('active la grille magnétique', async ({ page }) => {
-    const toggle = page.getByRole('button', { name: /^Grille magnétique/ })
-    await expect(toggle).toHaveAttribute('aria-pressed', 'false')
-    await toggle.click()
-    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
-    await expect(toggle).toHaveAccessibleName('Grille magnétique : activée')
+  test('active la grille magnétique, menu laissé ouvert', async ({ page }) => {
+    await settings(page).click()
+    const grid = page.getByRole('menuitem', { name: 'Grille magnétique' })
+    await expect(grid).toHaveAttribute('aria-current', 'false')
+    await grid.click()
+    await expect(grid).toHaveAttribute('aria-current', 'true')
+    await page.keyboard.press('Escape')
+    await page.reload()
+    await settings(page).click()
+    await expect(page.getByRole('menuitem', { name: 'Grille magnétique' })).toHaveAttribute(
+      'aria-current',
+      'true',
+    )
   })
+})
+
+test('« À propos » et « Code source » en icônes avec infobulle', async ({ page }) => {
+  const source = page.getByRole('link', { name: 'Code source' })
+  await expect(source).toHaveAttribute('href', 'https://github.com/TheFabioulous/dstory')
+  await source.hover()
+  await expect(page.getByRole('tooltip', { name: 'Code source' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'À propos' }).click()
+  await expect(page.getByRole('dialog')).toContainText('GNU GPL v3.0 ou ultérieure')
 })
