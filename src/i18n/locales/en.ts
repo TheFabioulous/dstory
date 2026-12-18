@@ -241,6 +241,17 @@ export const en: Translation = {
     saveToLibrary: 'Save to my library',
     close: 'Close',
   },
+  storyText: {
+    button: 'Story text',
+    title: 'Story text',
+    steps: 'Steps',
+    glossary: 'Dictionary',
+    glossaryEmpty: 'No actor or work object.',
+    empty: 'No sentence yet: connect an actor to a work object with a numbered activity.',
+    copy: 'Copy text',
+    copied: 'Text copied',
+    download: 'Download as Markdown',
+  },
   characteristics: {
     button: 'Characteristics',
     title: 'Story characteristics',

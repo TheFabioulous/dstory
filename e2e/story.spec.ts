@@ -3,12 +3,14 @@ import { expect, test, type Page } from '@playwright/test'
 import { commandeStory } from './fixtures'
 import {
   activityLabels,
+  connect,
   dropFromPalette,
   element,
   elements,
   importFile,
   openApp,
   openStories,
+  renameElement,
   storyTitle,
   waitSaved,
 } from './helpers'
@@ -22,6 +24,9 @@ async function loadCommande(page: Page) {
 
 /** Encart du replay : phrase de début ou de fin. */
 const replayCard = (page: Page) => page.getByRole('status').filter({ hasText: /^(Début|Fin)/ })
+
+/** Encart du replay pendant une étape du récit : la phrase de l'étape. */
+const stepCard = (page: Page) => page.getByRole('status').filter({ hasText: /^(Client|Vendeur)/ })
 
 const characteristicsCard = (page: Page) =>
   page.getByRole('region', { name: 'Caractéristiques de la story' })
@@ -78,11 +83,13 @@ test.describe('replay', () => {
 
     await page.keyboard.press('ArrowRight')
     await expect(page.getByText('Étape 1 / 3')).toBeVisible()
+    await expect(stepCard(page)).toHaveText('Client passe Commande.')
     await expect(elements(page)).toHaveCount(2)
     await expect(activityLabels(page)).toHaveText(['passe'])
 
     await page.getByRole('button', { name: 'Étape suivante' }).click()
     await expect(page.getByText('Étape 2 / 3')).toBeVisible()
+    await expect(stepCard(page)).toHaveText('Vendeur valide Commande.')
     await expect(elements(page)).toHaveCount(3)
 
     await page.keyboard.press('ArrowRight')
@@ -110,6 +117,68 @@ test.describe('replay', () => {
     await expect(
       page.getByRole('button', { name: 'Replay : aucune activité numérotée' }),
     ).toBeDisabled()
+  })
+})
+
+test.describe('texte de la story', () => {
+  test('raconte la story en phrases, à copier ou télécharger en Markdown', async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    await loadCommande(page)
+    await page.getByRole('button', { name: 'Texte de la story' }).click()
+    const modal = page.getByRole('dialog', { name: 'Texte de la story' })
+    await expect(modal.getByRole('list', { name: 'Étapes' }).getByRole('listitem')).toHaveText([
+      'Client passe Commande.',
+      'Vendeur valide Commande.',
+      'Vendeur envoie Facture.',
+    ])
+    await expect(modal).toContainText('Début : Le client a besoin de matériel.')
+
+    // À gauche, le dictionnaire : acteurs et objets triés par nom.
+    const glossary = modal.getByRole('region', { name: 'Dictionnaire' })
+    await expect(glossary.getByRole('list', { name: 'Acteurs' }).getByRole('listitem')).toHaveText([
+      'Client',
+      'Vendeur',
+    ])
+    await expect(
+      glossary.getByRole('list', { name: 'Objets de travail' }).getByRole('listitem'),
+    ).toHaveText(['Commande', 'Facture'])
+
+    await modal.getByRole('button', { name: 'Copier le texte' }).click()
+    await expect(modal.getByRole('button', { name: 'Texte copié' })).toBeVisible()
+    const copied = await page.evaluate(() => navigator.clipboard.readText())
+    expect(copied).toContain('Commande de matériel\n')
+    expect(copied).toContain('1. Client passe Commande.\n2. Vendeur valide Commande.')
+
+    const download = page.waitForEvent('download')
+    await modal.getByRole('button', { name: 'Télécharger en Markdown' }).click()
+    const file = await download
+    expect(file.suggestedFilename()).toMatch(/\.md$/)
+    const markdown = await readFile((await file.path())!, 'utf8')
+    expect(markdown).toContain('# Commande de matériel')
+    expect(markdown).toContain('**Granularité** : Grossière')
+    expect(markdown).toContain('3. Vendeur envoie Facture.')
+    expect(markdown).toContain('**Fin** : La facture est envoyée.')
+  })
+
+  test('suit les modifications du diagramme', async ({ page }) => {
+    await page.getByRole('button', { name: 'Texte de la story' }).click()
+    const modal = page.getByRole('dialog', { name: 'Texte de la story' })
+    await expect(modal).toContainText('Pas encore de phrase')
+    await page.keyboard.press('Escape')
+
+    await dropFromPalette(page, 'Personne', 200, 250)
+    await dropFromPalette(page, 'Document', 600, 250)
+    await renameElement(page, elements(page).nth(0), 'Client')
+    await renameElement(page, elements(page).nth(1), 'Devis')
+    await connect(page, element(page, 'Client'), element(page, 'Devis'), 'demande')
+    await page.getByRole('button', { name: 'Texte de la story' }).click()
+    await expect(modal.getByRole('list', { name: 'Étapes' }).getByRole('listitem')).toHaveText([
+      'Client demande Devis.',
+    ])
+    await expect(modal.getByRole('list', { name: 'Objets de travail' })).toHaveText('Devis')
   })
 })
 

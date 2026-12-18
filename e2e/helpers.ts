@@ -17,7 +17,7 @@ export const activityNumbers = (page: Page) => page.getByTestId('activity-number
 export const element = (page: Page, label: string) =>
   elements(page).filter({ has: page.getByText(label, { exact: true }) })
 
-/** Bouton de la palette (acteur, objet du travail, outil). */
+/** Bouton de la palette (acteur, objet de travail, outil). */
 export const paletteItem = (page: Page, label: string) =>
   page
     .getByRole('navigation', { name: 'Palette' })

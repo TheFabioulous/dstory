@@ -70,8 +70,9 @@ export async function readLibraryFile(file: File): Promise<LibraryParseResult | 
   return isLibrary(json) ? parseLibrary(json) : null
 }
 
-function downloadJson(text: string, fileName: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+/** Déclenche le téléchargement d'un fichier texte. */
+export function downloadText(text: string, fileName: string, type = 'application/json') {
+  const url = URL.createObjectURL(new Blob([text], { type: `${type};charset=utf-8` }))
   const link = document.createElement('a')
   link.href = url
   link.download = fileName
@@ -81,8 +82,8 @@ function downloadJson(text: string, fileName: string) {
 
 /** Déclenche le téléchargement d'une story au format `.dstory.json`. */
 export const downloadStory = (doc: DstoryDocument) =>
-  downloadJson(serializeStory(doc), fileNameFor(doc.title))
+  downloadText(serializeStory(doc), fileNameFor(doc.title))
 
 /** Déclenche le téléchargement de la sauvegarde de toute la bibliothèque. */
 export const downloadLibrary = (library: Library) =>
-  downloadJson(serializeLibrary(library), libraryFileName(new Date(library.exportedAt)))
+  downloadText(serializeLibrary(library), libraryFileName(new Date(library.exportedAt)))

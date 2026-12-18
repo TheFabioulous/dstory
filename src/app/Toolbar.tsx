@@ -14,6 +14,7 @@ import {
   Maximize,
   Moon,
   Redo2,
+  ScrollText,
   Share2,
   Square,
   Sun,
@@ -24,6 +25,7 @@ import {
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { LanguageMenu } from './LanguageMenu'
+import { StoryTextModal } from './StoryTextModal'
 import { useReadOnly } from './readOnly'
 import { Logo } from './Logo'
 import { useDiagramStore } from '../store/diagramStore'
@@ -75,6 +77,7 @@ export function Toolbar({ onOpenStories }: { onOpenStories: () => void }) {
   const isEmpty = useDiagramStore((state) => state.nodes.length === 0)
   const [imageOpened, imageModal] = useDisclosure(false)
   const [shareOpened, shareModal] = useDisclosure(false)
+  const [textOpened, textModal] = useDisclosure(false)
   const { setColorScheme } = useMantineColorScheme()
   const colorScheme = useComputedColorScheme('light')
   const snapToGrid = usePreferencesStore((state) => state.snapToGrid)
@@ -104,6 +107,7 @@ export function Toolbar({ onOpenStories }: { onOpenStories: () => void }) {
             disabled={replay.count === 0}
           />
         )}
+        <Tool label={t('storyText.button')} icon={ScrollText} onClick={textModal.open} />
         <Tool label={t('share.button')} icon={Share2} onClick={shareModal.open} />
         <Tool
           label={t('toolbar.exportImage')}
@@ -148,6 +152,7 @@ export function Toolbar({ onOpenStories }: { onOpenStories: () => void }) {
       </div>
       <ImageExportModal opened={imageOpened} onClose={imageModal.close} />
       <ShareModal opened={shareOpened} onClose={shareModal.close} />
+      <StoryTextModal opened={textOpened} onClose={textModal.close} />
     </div>
   )
 }

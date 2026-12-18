@@ -54,10 +54,10 @@ export const fr = {
   },
   palette: {
     actors: 'Acteurs',
-    workObjects: 'Objets du travail',
+    workObjects: 'Objets de travail',
     context: 'Contexte',
     addActors: 'Ajouter des acteurs',
-    addWorkObjects: 'Ajouter des objets du travail',
+    addWorkObjects: 'Ajouter des objets de travail',
     drawFrameHint: '{{label}} — cliquer puis tracer la zone',
   },
   tools: {
@@ -83,7 +83,7 @@ export const fr = {
   },
   iconPicker: {
     paletteActors: 'Acteurs de la palette',
-    paletteWorkObjects: 'Objets du travail de la palette',
+    paletteWorkObjects: 'Objets de travail de la palette',
     others: 'Autres icônes',
   },
   canvas: {
@@ -240,6 +240,17 @@ export const fr = {
     saveToLibrary: 'Enregistrer dans ma bibliothèque',
     close: 'Fermer',
   },
+  storyText: {
+    button: 'Texte de la story',
+    title: 'Texte de la story',
+    steps: 'Étapes',
+    glossary: 'Dictionnaire',
+    glossaryEmpty: 'Aucun acteur ni objet de travail.',
+    empty: 'Pas encore de phrase : reliez un acteur à un objet par une activité numérotée.',
+    copy: 'Copier le texte',
+    copied: 'Texte copié',
+    download: 'Télécharger en Markdown',
+  },
   characteristics: {
     button: 'Caractéristiques',
     title: 'Caractéristiques de la story',
@@ -275,7 +286,7 @@ export const fr = {
     title: 'À propos',
     sourceCode: 'Code source',
     intro:
-      'DStory est un outil de modélisation pour le <em>Domain Storytelling</em> : raconter un processus métier en phrases illustrées, où un acteur fait une activité sur un objet du travail, étape par étape. Il fonctionne entièrement dans le navigateur, sans compte ni serveur : vos stories restent dans ce navigateur.',
+      'DStory est un outil de modélisation pour le <em>Domain Storytelling</em> : raconter un processus métier en phrases illustrées, où un acteur fait une activité sur un objet de travail, étape par étape. Il fonctionne entièrement dans le navigateur, sans compte ni serveur : vos stories restent dans ce navigateur.',
     credits:
       'Inspiré d’<egon>egon.io</egon>, dont il sait importer les fichiers. Icônes <lucide>Lucide</lucide>.',
     license:

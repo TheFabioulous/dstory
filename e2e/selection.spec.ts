@@ -144,7 +144,7 @@ test('crée un élément relié en lâchant une flèche dans le vide', async ({ 
   await page.mouse.move(start.x + 300, start.y + 20, { steps: 10 })
   await page.mouse.up()
 
-  // L'élément opposé à un acteur est un objet du travail : on choisit son icône.
+  // L'élément opposé à un acteur est un objet de travail : on choisit son icône.
   await page.getByRole('dialog').getByRole('button', { name: 'Document', exact: true }).click()
   await expect(elements(page)).toHaveCount(2)
   await expect(elements(page).nth(1)).toContainText('Document')

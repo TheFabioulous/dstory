@@ -201,7 +201,7 @@ export function Canvas() {
         <StoryCharacteristics />
         {replay.active && (
           <Panel position="bottom-center" className="flex flex-col items-center gap-2">
-            {/* Début / fin du récit : la phrase, bien lisible, au-dessus de la barre. */}
+            {/* Début, étape ou fin du récit : la phrase, bien lisible, au-dessus de la barre. */}
             {replay.sentence && (
               <Paper
                 shadow="md"
@@ -209,9 +209,11 @@ export function Canvas() {
                 role="status"
                 className="max-w-xl px-5 py-3 text-center"
               >
-                <Text size="xs" c="dimmed" className="font-semibold uppercase">
-                  {replay.phase === 'start' ? t('replay.start') : t('replay.end')}
-                </Text>
+                {replay.phase !== 'story' && (
+                  <Text size="xs" c="dimmed" className="font-semibold uppercase">
+                    {replay.phase === 'start' ? t('replay.start') : t('replay.end')}
+                  </Text>
+                )}
                 <Text size="lg">{replay.sentence}</Text>
               </Paper>
             )}

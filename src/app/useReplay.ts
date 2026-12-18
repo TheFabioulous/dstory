@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { replaySteps, replayView } from '../model/replay'
+import { storySteps } from '../model/storyText'
 import { useDiagramStore } from '../store/diagramStore'
 import { useReplayStore } from '../store/replayStore'
 import { useStoryStore } from '../store/storyStore'
@@ -21,6 +22,8 @@ export function useReplay() {
     state.shared ? state.shared.document.characteristics : state.meta?.characteristics,
   )
   const steps = useMemo(() => replaySteps(edges), [edges])
+  // Phrases de chaque étape, calculées seulement pendant le replay.
+  const sentences = useMemo(() => (active ? storySteps(nodes, edges) : []), [active, nodes, edges])
   // Sans activité numérotée, pas de replay (ni début ni fin à raconter).
   const start = (steps.count > 0 && characteristics?.start?.trim()) || null
   const end = (steps.count > 0 && characteristics?.end?.trim()) || null
@@ -49,8 +52,13 @@ export function useReplay() {
     /** Étape du récit (1…storyCount) quand `phase` vaut `story`. */
     storyStep,
     storyCount: steps.count,
-    /** Phrase de début ou de fin à afficher, sinon `null`. */
-    sentence: phase === 'start' ? start : phase === 'end' ? end : null,
+    /** Phrase à afficher : début, fin, ou phrase(s) de l'étape courante du récit. */
+    sentence:
+      phase === 'start'
+        ? start
+        : phase === 'end'
+          ? end
+          : (sentences.find((entry) => entry.step === storyStep)?.sentences.join(' ') ?? null),
   }
 }
 

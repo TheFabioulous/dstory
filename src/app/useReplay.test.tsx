@@ -16,7 +16,7 @@ describe('replay avec début et fin', () => {
     useDiagramStore.getState().connect(a, d)
   })
 
-  it('ajoute une étape de début et une de fin quand les phrases sont renseignées', () => {
+  it('ajoute une étape de début et une de fin, et donne la phrase de chaque étape', () => {
     useStoryStore.setState({
       shared: null,
       meta: { ...meta, characteristics: { start: 'Il manque du matériel.', end: 'Livré.' } },
@@ -29,6 +29,8 @@ describe('replay avec début et fin', () => {
     expect(result.current.view?.visibleNodes.size).toBe(0)
     act(() => useReplayStore.getState().next(3))
     expect(result.current).toMatchObject({ phase: 'story', storyStep: 1, storyCount: 1 })
+    // Phrase de l'étape : verbe encore vide.
+    expect(result.current.sentence).toBe('Personne … Document.')
     act(() => useReplayStore.getState().next(3))
     expect(result.current.phase).toBe('end')
     expect(result.current.view?.visibleNodes.size).toBe(2)
